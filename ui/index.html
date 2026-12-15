@@ -1,0 +1,2225 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ETS2 Tacho and More</title>
+<style>
+:root{
+  --ink:#1c3a8c; --auto:#33373d; --line:#1d1d1d; --shade:#c6c6c6; --head:#ececec;
+  --bg:#e4e1da; --ok:#12704a; --bad:#b42318; --warn:#a15c07; --top:#1d232e; --top2:#2a3240;
+  --hand:"Segoe Print","Bradley Hand","Noteworthy","Comic Sans MS",cursive;
+  --mono:Consolas,"Cascadia Mono","SF Mono",Menlo,monospace;
+  --c-drive:#2563eb; --c-work:#d97706; --c-poa:#64748b; --c-rest:#16a34a;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font:14px/1.35 "Segoe UI",system-ui,-apple-system,Arial,sans-serif;background:var(--bg);color:#111}
+button{font:inherit;cursor:pointer}
+header#top{position:sticky;top:0;z-index:30;background:var(--top);color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.toprow{display:flex;align-items:center;gap:16px;padding:8px 16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;min-width:220px}
+.logo{width:34px;height:34px;border-radius:7px;background:#e8b923;color:#1d232e;display:grid;place-items:center;font-weight:800;font-size:12px;letter-spacing:0}
+.brand .nm{font-weight:700;font-size:15px}
+.brand .sub{font-size:11.5px;opacity:.7}
+nav#tabs{display:flex;gap:4px;flex-wrap:wrap}
+nav#tabs button{background:transparent;border:1px solid transparent;color:#cfd6e2;padding:6px 12px;border-radius:6px}
+nav#tabs button:hover{background:var(--top2);color:#fff}
+nav#tabs button.on{background:#fff;color:var(--top);font-weight:600}
+nav#tabs .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:6px;vertical-align:middle;background:transparent}
+nav#tabs .dot.todo{background:#f59e0b}
+nav#tabs .dot.done{background:#22c55e}
+#live{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.pill{background:var(--top2);border-radius:999px;padding:3px 10px;font-size:12px;white-space:nowrap}
+.pill b{font-weight:600}
+.pill.ok{background:#14532d}.pill.bad{background:#7f1d1d}.pill.warn{background:#78350f}
+/* tachograph bar */
+#tachobar{display:flex;align-items:center;gap:10px;padding:6px 16px;background:#11161f;border-top:1px solid #2a3240;flex-wrap:wrap}
+#tachobar[hidden]{display:none}
+.tb-label{font:700 11px var(--mono);letter-spacing:2px;color:#7c8799}
+.modes{display:flex;gap:4px}
+.mode{display:inline-flex;align-items:center;gap:6px;background:#1f2633;border:1px solid #334055;color:#cbd5e1;border-radius:6px;padding:4px 10px;font-size:12.5px;font-weight:600}
+.mode svg{width:17px;height:17px}
+.mode:hover{background:#273042}
+.mode.on{color:#fff;border-color:transparent}
+.mode.on[data-mode=drive]{background:var(--c-drive)}.mode.on[data-mode=work]{background:var(--c-work)}
+.mode.on[data-mode=poa]{background:var(--c-poa)}.mode.on[data-mode=rest]{background:var(--c-rest)}
+.mode .auto{font-size:9.5px;background:rgba(255,255,255,.25);border-radius:3px;padding:0 3px;margin-left:2px}
+.tb-lcd{font:13px var(--mono);color:#9ef0a6;background:#06110a;border:1px solid #1c3b25;border-radius:5px;padding:4px 10px;display:flex;gap:14px;flex-wrap:wrap}
+.tb-lcd b{color:#d6ffd9;font-weight:600}
+.tb-lcd .w{color:#fbbf24}.tb-lcd .x{color:#f87171}
+.tb-alert{display:none;align-items:center;gap:10px;background:#f59e0b;color:#1a1204;border-radius:6px;padding:4px 6px 4px 12px;font-weight:700;font-size:13px;animation:pulse 1.2s ease-in-out infinite}
+.tb-alert.now{background:#dc2626;color:#fff}
+.tb-alert.show{display:inline-flex}
+.tb-alert button{background:#1a1204;color:#fff;border:none;border-radius:4px;padding:3px 10px;font-weight:700}
+.tb-alert.now button{background:#fff;color:#7f1d1d}
+@keyframes pulse{50%{filter:brightness(1.18)}}
+.tb-sound{margin-left:auto;font-size:11.5px;color:#9aa4b5}
+.tb-sound button{background:none;border:1px solid #334055;color:#cbd5e1;border-radius:4px;padding:1px 6px;font-size:11.5px}
+#banners{max-width:1240px;margin:10px auto 0;padding:0 4px}
+.banner{border-radius:6px;padding:9px 14px;margin-bottom:6px;font-weight:500;display:flex;gap:10px;align-items:center}
+.banner.bad{background:#fde8e7;color:#7a1a12;border:1px solid #f4b4ae}
+.banner.priority{background:#ecfdf5;color:#064e3b;border:2px solid #dc2626;box-shadow:0 2px 10px rgba(220,38,38,.2)}
+.hp-tag{display:inline-block;background:#dc2626;color:#fff;font:700 10.5px var(--mono);letter-spacing:.4px;padding:2px 6px;border-radius:4px;margin-right:6px;vertical-align:1px;animation:pulse 1.1s ease-in-out infinite}
+.tb-tempcall{background:#dc2626;color:#fff;border:1px solid #fca5a5;border-radius:4px;padding:1px 7px;font:700 11px var(--mono);margin-left:4px;animation:pulse 1s ease-in-out infinite}
+.tb-tempcall:hover{background:#b91c1c}
+.banner.warn{background:#fff4e0;color:#7a4405;border:1px solid #f5cf8f}
+.banner.info{background:#e8f0fe;color:#1e3a8a;border:1px solid #b7cdf6}
+.banner .grow{flex:1}
+main{padding:0 4px 40px}
+.tabpane{display:none}
+.tabpane.active{display:block}
+.sheet{background:#fff;max-width:1240px;margin:12px auto;padding:16px 18px 22px;box-shadow:0 1px 3px rgba(0,0,0,.22);border:1px solid #b9b5ad}
+.sheet-head{display:flex;gap:12px;align-items:stretch;margin-bottom:8px;flex-wrap:wrap}
+.title-box{border:2px solid var(--line);padding:4px 12px;display:flex;flex-direction:column;justify-content:center;min-width:330px}
+.title-box h1{font-size:20px;margin:0;line-height:1.2}
+.title-box .legal{font-size:11.5px;color:#444}
+.sheet-head table{flex:1;min-width:520px}
+table.form{border-collapse:collapse;width:100%}
+table.form th,table.form td{border:1px solid var(--line);padding:2px 6px;vertical-align:middle;height:28px}
+table.form th{background:var(--head);font-weight:600;font-size:12.5px;text-align:left;white-space:nowrap}
+table.form th.c{text-align:center}
+table.form td.shade,table.form th.shade{background:var(--shade)}
+table.hdr th{width:1%}
+table.hdr td{min-width:96px}
+table.hdr td.autotxt{white-space:nowrap}
+.scroll{overflow-x:auto}
+.instr{font-style:italic;font-size:12.5px;text-align:center;margin:6px 40px 10px;color:#222}
+.toolbar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:4px 0 8px;font-size:13px}
+.checks-wrap{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.checks-wrap.one{grid-template-columns:1fr}
+@media (max-width:1100px){.checks-wrap{grid-template-columns:1fr}}
+table.checks td.lbl{font-size:13px;line-height:1.25;padding:3px 6px;min-width:250px}
+table.checks .num{display:inline-block;min-width:20px;color:#666;font-size:11px}
+table.checks .ref{font-size:10.5px;color:#666;white-space:nowrap}
+table.checks .help{display:none;font-size:11.5px;color:#444;margin-top:2px}
+body.showhelp table.checks .help{display:block}
+table.checks td.c{width:46px;text-align:center;padding:0}
+table.checks thead th{text-align:center}
+table.checks thead th.grp{text-align:left;font-size:15px;background:#fff;border-bottom:2px solid var(--line)}
+table.checks thead th.veh{font-size:11px;font-weight:600;background:#dfe3ea}
+table.checks thead th.veh.t{background:#e9e2d4}
+.allok{font-size:10.5px;border:1px solid #888;background:#fff;border-radius:3px;padding:0 4px;margin-top:1px}
+.cell{width:100%;height:28px;border:none;background:transparent;font:700 17px var(--hand);color:var(--ink);padding:0}
+.cell:hover:not(:disabled){background:#eef3ff}
+.cell[data-v="def"]{color:var(--bad);font-size:19px}
+.cell[data-v="na"]{font-size:11.5px;color:#444}
+.cell:disabled{cursor:default}
+td.locked{background:#fafafa}
+.chip{display:inline-block;font:600 10.5px var(--mono);border-radius:3px;padding:0 4px;margin-left:4px;vertical-align:1px}
+.chip.lo{background:#fff4e0;color:#7a4405}.chip.hi{background:#fde8e7;color:#7a1a12}
+input.f,textarea.f,select.f{font:15px var(--hand);color:var(--ink);border:none;background:transparent;width:100%;padding:1px 2px;min-width:40px}
+select.f{font-size:14px;cursor:pointer}
+textarea.f{resize:vertical;min-height:44px;border:1px dashed #bbb}
+input.f:focus,textarea.f:focus,select.f:focus{outline:2px solid #9ec5fe;background:#f4f8ff}
+input.f.is-auto{font:13px var(--mono);color:var(--auto)}
+input.f:disabled,select.f:disabled,textarea.f:disabled{opacity:1;-webkit-text-fill-color:currentColor;color:inherit}
+input.f.is-auto:disabled{color:var(--auto)}
+.autotxt{font:13px var(--mono);color:var(--auto)}
+.hand{font-family:var(--hand);color:var(--ink)}
+.nil{font:20px var(--hand);color:var(--ink);padding:4px 10px}
+h2.sec{font-size:15px;margin:16px 0 6px;padding-bottom:3px;border-bottom:2px solid var(--line);display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+h2.sec small{font-weight:400;color:#555;font-size:12px}
+h2.sec .btn{margin-left:auto}
+.box{border:1px solid var(--line);padding:8px 10px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media (max-width:1000px){.grid2,.grid3,.grid4{grid-template-columns:1fr}}
+.decl{font-size:12.5px}
+.decl p{margin:0 0 6px}
+label.cb{display:flex;gap:8px;align-items:flex-start;margin:3px 0;font-size:13px}
+label.cb input{margin-top:3px;width:16px;height:16px;accent-color:var(--ink)}
+.signoff{border:2px solid var(--line);padding:10px 12px;margin-top:12px}
+.signoff .row{display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap}
+.fld{display:flex;flex-direction:column;gap:2px;font-size:12px;color:#333}
+.signoff .fld input{border-bottom:1px solid #777;min-width:220px}
+.sigwrap{display:flex;flex-direction:column;gap:2px;font-size:12px;color:#333}
+canvas.sig{border:1px solid #777;background:#fffef8;touch-action:none;width:300px;height:76px;cursor:crosshair;display:block}
+canvas.sig.locked{cursor:default;background:#fafafa}
+.sigbtns{display:flex;gap:6px}
+.btn{border:1px solid #9aa3b2;background:#fff;color:#1d232e;border-radius:6px;padding:6px 12px;font-weight:500}
+.btn:hover{background:#f2f4f7}
+.btn.primary{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+.btn.primary:hover{background:#1e40af}
+.btn.go{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.danger{background:#fff;border-color:var(--bad);color:var(--bad)}
+.btn.small{padding:2px 8px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.signed{display:inline-flex;gap:8px;align-items:center;background:#e7f5ee;border:1px solid #9fd8bd;color:#0f5132;border-radius:6px;padding:4px 10px;font-weight:600;font-size:12.5px}
+.pending{color:#7a4405;font-size:12.5px}
+.missing{color:var(--bad);font-size:12.5px;margin:6px 0 0;padding-left:18px}
+.now{font-size:10.5px;border:1px solid #9aa3b2;background:#fff;border-radius:3px;padding:0 5px;margin:1px 0 2px}
+table.times td{text-align:center}
+table.times input.f{text-align:center}
+.bar{height:8px;background:#e5e7eb;border-radius:4px;overflow:hidden;margin-top:3px}
+.bar>i{display:block;height:100%;background:var(--ok);width:0}
+.bar>i.warn{background:#d97706}.bar>i.bad{background:var(--bad)}
+.ev-type{font:600 10.5px var(--mono);text-transform:uppercase;padding:1px 5px;border-radius:3px;background:#eef0f3;color:#333}
+.ev-type.infringement,.ev-type.fine{background:#fde8e7;color:#7a1a12}
+.ev-type.warning{background:#fff4e0;color:#7a4405}
+.ev-type.delivery,.ev-type.check{background:#e7f5ee;color:#0f5132}
+.ev-type.break,.ev-type.tacho{background:#e8f0fe;color:#1e3a8a}
+.ev-type.edit{background:#f3e8ff;color:#5b21b6}
+.tempval{font:600 14px var(--mono);color:#0f5132}
+.tempval.out{color:#b42318;animation:pulse 1s infinite}
+.office{margin-top:14px}
+.office th{background:#9c9c9c!important;color:#111}
+.office td{background:#d9d9d9;height:26px}
+.empty{max-width:760px;margin:40px auto;background:#fff;border:1px solid #b9b5ad;padding:28px 30px;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.empty h2{margin-top:0}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13.5px}
+.kv dt{color:#555}.kv dd{margin:0;font-weight:500}
+.archived-banner{max-width:1240px;margin:10px auto 0}
+.modal{position:fixed;inset:0;background:rgba(15,20,30,.55);display:grid;place-items:center;z-index:50;padding:16px}
+.modal[hidden]{display:none}
+.mbox{background:#fff;border-radius:10px;max-width:560px;width:100%;padding:22px 24px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.mbox h2{margin:0 0 8px;font-size:20px}
+.mbox .mbtns{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1d232e;color:#fff;padding:9px 16px;border-radius:8px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:60}
+#toast.show{opacity:1}
+table.hist td,table.hist th{height:30px}
+table.hist tr:hover td{background:#f6f8fb}
+.settings{max-width:880px}
+.settings .row{display:grid;grid-template-columns:260px 1fr;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #eee}
+.settings .row input[type=text],.settings .row input[type=number],.settings .row select{font:14px "Segoe UI",system-ui,sans-serif;padding:6px 8px;border:1px solid #b8bec9;border-radius:5px;width:100%;max-width:380px}
+.settings .hint{font-size:12px;color:#666;grid-column:2}
+.streamer{border:1px solid #c4b5fd;background:#f5f3ff;border-radius:8px;padding:10px 14px;margin:0 0 12px}
+.streamer h3{margin:0 0 4px;font-size:14px;color:#4c1d95}
+.masked{font:13px var(--mono);color:#555;letter-spacing:1px}
+.legalnote{font-size:11.5px;color:#555;margin-top:10px}
+.right{text-align:right}
+.mt{margin-top:10px}
+/* tachograph faceplate (generic digital tachograph, 1-DIN) */
+.dtco-wrap{display:flex;flex-direction:column;align-items:center;gap:0}
+.dtco{position:relative;width:100%;max-width:640px;aspect-ratio:3.45/1;border-radius:10px;padding:10px 14px 12px;
+  background:linear-gradient(180deg,#3a3d42 0%,#26282c 48%,#1b1c1f 100%);box-shadow:0 10px 24px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.12),inset 0 -2px 4px rgba(0,0,0,.6);
+  display:grid;grid-template-columns:1fr 132px;grid-template-rows:auto 1fr;gap:6px 12px;color:#cfd3d8;font-family:"Segoe UI",Arial,sans-serif;user-select:none}
+.dtco .screw{position:absolute;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#8a8f96,#3b3e43);box-shadow:inset 0 0 1px #000}
+.dtco .screw:after{content:"";position:absolute;left:1px;right:1px;top:4px;height:1px;background:#222;transform:rotate(35deg)}
+.dtco .s1{left:6px;top:6px}.dtco .s2{right:6px;top:6px}.dtco .s3{left:6px;bottom:6px}.dtco .s4{right:6px;bottom:6px}
+.dtco-top{grid-column:1/3;display:flex;align-items:center;gap:10px;font-size:10px;letter-spacing:1.5px;color:#9aa0a8;padding:0 10px}
+.dtco-top .logo2{font:800 12px "Segoe UI",Arial;letter-spacing:1px;color:#e6e8eb;background:#111;border:1px solid #555;border-radius:3px;padding:0 5px}
+.dtco-top .led{width:7px;height:7px;border-radius:50%;background:#2b3a2e;box-shadow:inset 0 0 2px #000;margin-left:auto}
+.dtco-top .led.on{background:#3fe06a;box-shadow:0 0 6px #3fe06a}
+.dtco-top .led.warn{background:#ff9f1a;box-shadow:0 0 8px #ff9f1a;animation:pulse 1s infinite}
+.dtco-main{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center}
+.dtco-lcd{grid-column:1/3;background:linear-gradient(180deg,#a8c18a,#8fab72);border-radius:4px;border:3px solid #111;box-shadow:inset 0 2px 6px rgba(0,0,0,.45);
+  padding:6px 12px;font:600 21px/1.25 "Consolas","Cascadia Mono","Lucida Console",monospace;color:#13200f;letter-spacing:1px;min-height:68px;white-space:pre}
+.dtco-lcd.alert{background:linear-gradient(180deg,#e9b261,#d39a46)}
+.dtco-lcd .blink{animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.dtco-lcd svg{width:19px;height:19px;vertical-align:-3px;stroke-width:2.6}
+.dtco-slots{grid-column:1/3;display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px 8px;align-items:center}
+.tk{width:34px;height:26px;border-radius:5px;border:1px solid #0b0b0c;background:linear-gradient(180deg,#4a4e54,#2c2f33);color:#e6e8eb;font:700 12px "Segoe UI",Arial;
+  box-shadow:0 2px 0 #0b0b0c,inset 0 1px 0 rgba(255,255,255,.15);display:inline-flex;align-items:center;justify-content:center;padding:0}
+.tk:active{transform:translateY(2px);box-shadow:0 0 0 #0b0b0c}
+.tk svg{width:15px;height:15px}
+.slot{height:16px;border-radius:3px;background:#0b0b0c;box-shadow:inset 0 2px 3px #000,0 1px 0 rgba(255,255,255,.08);position:relative;overflow:hidden}
+.slot .card{position:absolute;left:6%;right:6%;top:3px;height:9px;border-radius:2px;background:linear-gradient(90deg,#d8e7f7,#a9c6e6);font:700 7px/9px Arial;color:#1d3c6e;text-align:center;letter-spacing:.5px}
+.slot-lab{font-size:9.5px;color:#8b9097;letter-spacing:1px}
+.slot.click{cursor:pointer}
+.slot.click:hover{box-shadow:inset 0 2px 3px #000,0 0 0 2px #5b8def}
+.slot .card{transition:transform .45s ease,opacity .45s}
+.slot .card.out{transform:translateX(-110%);opacity:0}
+.tb-nocard{background:#b42318;color:#fff;border:0;border-radius:4px;padding:3px 8px;font:700 12px "Segoe UI",Arial;cursor:pointer;margin-left:6px}
+.mbody-btns{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.runact{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.hk-in{width:170px;font:600 13px Consolas,monospace}
+.hk-in.cap{outline:2px solid #2563eb;background:#eef4ff}
+.hk-ok{color:#16a34a;font-size:12px}.hk-bad{color:#b42318;font-size:12px}
+.mform{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;margin:8px 0}
+.mform label{font-size:13px;color:#333}
+.mform input,.mform select{padding:6px 8px;border:1px solid #c9ced8;border-radius:5px;font:14px "Segoe UI",Arial}
+.dtco-keys{grid-row:2;grid-column:2;display:grid;grid-template-columns:repeat(2,1fr);gap:7px;align-content:center;justify-items:center}
+.dtco-keys .tk{width:46px;height:30px}
+.dtco-printer{position:absolute;right:14px;bottom:-6px;width:118px;height:8px;background:#0b0b0c;border-radius:0 0 4px 4px;box-shadow:inset 0 2px 3px #000}
+.paper{width:250px;margin-top:-2px;align-self:flex-end;margin-right:18px;border-left:1px solid #e3e3df;border-right:1px solid #e3e3df;background:#fdfdfb;color:#111;font:12px/1.35 "Consolas","Lucida Console",monospace;padding:12px 12px 18px;white-space:pre;
+  box-shadow:0 6px 14px rgba(0,0,0,.25);transform-origin:top;animation:printout .9s ease-out;
+  -webkit-mask:linear-gradient(#000,#000) top/100% calc(100% - 8px) no-repeat,radial-gradient(circle at 5px 100%,transparent 4px,#000 4.5px) bottom/10px 9px repeat-x;
+  mask:linear-gradient(#000,#000) top/100% calc(100% - 8px) no-repeat,radial-gradient(circle at 5px 100%,transparent 4px,#000 4.5px) bottom/10px 9px repeat-x}
+@keyframes printout{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.dtco-help{font-size:12px;color:#555;margin-top:8px;max-width:640px}
+/* driver score */
+.score-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media (max-width:1000px){.score-grid{grid-template-columns:1fr}}
+.scard{border:1px solid #c9ced8;border-radius:8px;padding:12px 14px;background:#fff}
+.scard h3{margin:0 0 2px;font-size:14px;display:flex;justify-content:space-between;align-items:baseline}
+.scard h3 b{font-size:26px}
+.scard .sub{font-size:11.5px;color:#666}
+.scard ul{margin:8px 0 0;padding-left:18px;font-size:12.5px;color:#333}
+.scard.na{background:#f6f7f9;color:#666}
+.scard.na h3 b{font-size:14px;color:#888}
+.sbar{height:8px;border-radius:4px;background:#e5e7eb;overflow:hidden;margin-top:6px}.sbar i{display:block;height:100%}
+.overall{display:flex;gap:24px;align-items:center;margin-top:16px;border:2px solid var(--line);border-radius:10px;padding:16px 20px;background:#fff}
+.ring{--v:0;width:130px;height:130px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--rc) calc(var(--v)*1%),#e5e7eb 0)}
+.ring>div{width:104px;height:104px;border-radius:50%;background:#fff;display:grid;place-items:center;text-align:center}
+.ring b{font-size:34px;line-height:1}.ring small{font-size:11px;color:#666}
+.scope{display:inline-flex;border:1px solid #9aa3b2;border-radius:6px;overflow:hidden}
+.scope button{border:none;background:#fff;padding:5px 12px}.scope button.on{background:#1d4ed8;color:#fff}
+/* tachograph tab */
+.lcd{background:#06110a;border:3px solid #263238;border-radius:10px;padding:14px 18px;font:15px var(--mono);color:#9ef0a6;box-shadow:inset 0 0 18px rgba(0,0,0,.6)}
+.lcd .big{font-size:30px;color:#d6ffd9;display:flex;align-items:center;gap:12px}
+.lcd .big svg{width:34px;height:34px}
+.lcd .row{display:flex;justify-content:space-between;gap:16px;margin-top:8px;flex-wrap:wrap}
+.lcd .w{color:#fbbf24}.lcd .x{color:#f87171}
+.bigmodes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.bigmodes .mode{justify-content:center;padding:12px 8px;font-size:14px;background:#1f2633}
+.bigmodes .mode svg{width:24px;height:24px}
+.legend{display:flex;gap:14px;font-size:12px;color:#444;margin:4px 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+code.url{font:12.5px var(--mono);background:#f1f3f6;padding:1px 6px;border-radius:4px;word-break:break-all}
+kbd{font:600 12px var(--mono);background:#f1f3f6;border:1px solid #c9ced8;border-bottom-width:2px;border-radius:4px;padding:0 5px}
+@media print{
+  @page{size:A4 landscape;margin:7mm}
+  body{background:#fff;font-size:11px}
+  header#top,#banners,.noprint,.modal,#toast,.archived-banner,.now,.allok,.sigbtns{display:none!important}
+  main{padding:0}
+  .sheet.tabpane.printme{display:block!important;box-shadow:none;border:none;margin:0;max-width:none;padding:0;page-break-after:always}
+  #tab-history,#tab-settings,#tab-tacho,#tab-score,#tab-mod{display:none!important}
+  table.form th,table.form td{height:20px;padding:1px 4px}
+  .cell{height:20px;font-size:14px}
+  canvas.sig{border:1px solid #999}
+  body.showhelp table.checks .help{display:none}
+  textarea.f{border:none}
+}
+</style>
+</head>
+<body>
+<header id="top">
+  <div class="toprow">
+    <div class="brand"><div class="logo">T&amp;M</div><div><div class="nm" id="coName">ETS2 Tacho and More</div><div class="sub" id="subTitle">Daily check · run sheet · tachograph · ETS2</div></div></div>
+    <nav id="tabs">
+      <button data-tab="check" class="on">Daily Check<span class="dot" id="dot-check"></span></button>
+      <button data-tab="run">Run Sheet<span class="dot" id="dot-run"></span></button>
+      <button data-tab="tacho">Tachograph</button>
+      <button data-tab="post">Post-Trip &amp; File<span class="dot" id="dot-post"></span></button>
+      <button data-tab="score">Driver Score</button>
+      <button data-tab="history">History</button>
+      <button data-tab="mod" id="modTabBtn" hidden>Mod data ✎</button>
+      <button data-tab="settings">Settings</button>
+    </nav>
+    <div id="live"><span class="pill">Connecting…</span></div>
+  </div>
+  <div id="tachobar" hidden></div>
+</header>
+<div id="archBanner"></div>
+<div id="banners"></div>
+<main id="main">
+  <section id="tab-check" class="tabpane sheet printme active"></section>
+  <section id="tab-run" class="tabpane sheet printme"></section>
+  <section id="tab-tacho" class="tabpane"></section>
+  <section id="tab-post" class="tabpane sheet printme"></section>
+  <section id="tab-score" class="tabpane"></section>
+  <section id="tab-mod" class="tabpane"></section>
+  <section id="tab-history" class="tabpane"></section>
+  <section id="tab-settings" class="tabpane"></section>
+</main>
+<div id="modal" class="modal" hidden><div class="mbox"><h2 id="mTitle"></h2><div id="mBody"></div><div class="mbtns"><button class="btn" id="mLater">Later</button><button class="btn primary" id="mOk">OK</button></div></div></div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+// ============================================================== check items
+// cols: v = truck (vehicle 1), t = every trailer column. na(shift, trailer) -> columns pre-filled N/A.
+// Item guidance paraphrases the DVSA HGV daily walkaround check (gov.uk).
+const GROUPS = [
+  {id:'cab',   title:'In the cab',                    sub:'DVSA walkaround items 1–9'},
+  {id:'out',   title:'Outside the vehicle',           sub:'DVSA walkaround items 10–27'},
+  {id:'fluid', title:'Fluid levels',                  sub:'Good practice'},
+  {id:'docs',  title:'Tachograph, documents & discs', sub:'Legal requirements'},
+  {id:'co',    title:'Company checks',                sub:'Not a legal requirement', company:true},
+];
+const reeferNA = (s, t) => (t && isReefer(t)) ? '' : 't';
+const CHECKS = [
+  {id:'c1', g:'cab', n:1, cols:'v', label:'Front view – mirrors, cameras & glass', ref:'DVSA 1', help:'Nothing obstructing the view or in the wiper sweep. Windscreen not cracked, scratched or discoloured; not over-tinted. Mirrors/cameras secure, clean and giving the right view.'},
+  {id:'c2', g:'cab', n:2, cols:'v', label:'Windscreen wipers & washers', ref:'DVSA 2', help:'Wipers present, undamaged and not worn; washers work.'},
+  {id:'c3', g:'cab', n:3, cols:'v', label:'Dashboard warning lamps & gauges', ref:'DVSA 3', help:'Instruments and warning lamps work – including engine, emissions, ABS and EBS warnings.'},
+  {id:'c4', g:'cab', n:4, cols:'v', label:'Steering', ref:'DVSA 4', help:'Moves freely with power assistance, no excessive play, no jamming, no excessive movement in the column.'},
+  {id:'c5', g:'cab', n:5, cols:'v', label:'Horn', ref:'DVSA 5', help:'Works and can be reached from the driving seat.'},
+  {id:'c6', g:'cab', n:6, cols:'v', label:'Brakes & air build-up', ref:'DVSA 6', help:'Air builds up and the warning works; no leaks; footwell clear; service brake works tractor and trailer brakes; parking brake works; pedal tread present.'},
+  {id:'c7', g:'cab', n:7, cols:'v', label:'Height marker – correct travelling height shown in cab', ref:'DVSA 7 · C&U reg 10', help:'Over 3 m travelling height: a notice in feet & inches (metres optional) must be readable from the seat. Changes with each trailer, load or fifth-wheel position – re-set it when you change trailer.'},
+  {id:'c8', g:'cab', n:8, cols:'v', label:'Seat belts', ref:'DVSA 8', help:'No cuts or fraying; latch securely; retract properly.'},
+  {id:'c9', g:'cab', n:9, cols:'v', label:'Security & condition of cab, doors & steps', ref:'DVSA 9', help:'Cab mountings and tilt secure; panels secure; doors open and latch; steps secure.'},
+
+  {id:'o10', g:'out', n:10, cols:'vt', label:'Lights & indicators', ref:'DVSA 10', help:'All work; lenses fitted, clean and right colour; stop lamps on with the brake and off on release; marker lamps working.'},
+  {id:'o11', g:'out', n:11, cols:'vt', label:'Fuel & oil leaks', ref:'DVSA 11', help:'Filler cap fitted correctly. With the engine running, look underneath for leaks.'},
+  {id:'o12', g:'out', n:12, cols:'vt', label:'Security of body & wings', ref:'DVSA 12', help:'Fastenings work; doors secure; panels secure; landing legs secure; side guards and rear under-run guards fitted and undamaged.'},
+  {id:'o13', g:'out', n:13, cols:'vt', label:'Battery security & condition', ref:'DVSA 13', na:reeferNA, help:'Secure, in good condition and not leaking.'},
+  {id:'o14', g:'out', n:14, cols:'v',  label:'AdBlue (diesel exhaust fluid)', ref:'DVSA 14', na:s=>isElectric(s)?'v':'', help:'Enough AdBlue for the journey – top up if needed. Diesel vehicles only.'},
+  {id:'o15', g:'out', n:15, cols:'v',  label:'Excessive engine exhaust smoke', ref:'DVSA 15', na:s=>isElectric(s)?'v':'', help:'Exhaust does not emit excessive smoke.'},
+  {id:'o16', g:'out', n:16, cols:'vt', label:'High-voltage emergency cut-off switch', ref:'DVSA 16', na:s=>isElectric(s)?'t':'vt', help:'Electric/hybrid only: know where it is, it works, and HV components are secure and undamaged.'},
+  {id:'o17', g:'out', n:17, cols:'vt', label:'Alternative fuel systems & isolation', ref:'DVSA 17', na:()=>'vt', help:'Gas/hydrogen etc. only: know where the isolation switch is, no leaks, visible parts in good condition.'},
+  {id:'o18', g:'out', n:18, cols:'vt', label:'Spray suppression', ref:'DVSA 18', help:'Where required, flaps fitted, secure, undamaged and not clogged.'},
+  {id:'o19', g:'out', n:19, cols:'vt', label:'Tyres & wheel fixing', ref:'DVSA 19', help:'Tread at least 1 mm; correctly inflated; no deep cuts, exposed cord, lumps or tread separation; wheel nuts tight (check indicators); nothing trapped between twins.'},
+  {id:'o20', g:'out', n:20, cols:'vt', label:'Brake lines & trailer parking brake', ref:'DVSA 20', help:'Couplings free of debris and in the right place; no leaks or damage; trailer parking brake works.'},
+  {id:'o21', g:'out', n:21, cols:'vt', label:'Electrical connections', ref:'DVSA 21', help:'Visible wiring insulated and safe from snagging; trailer electrical couplings secure; switches work.'},
+  {id:'o22', g:'out', n:22, cols:'vt', label:'Coupling security', ref:'DVSA 22', help:'Trailer correctly located in the fifth wheel/coupling; secondary locking device (dog clip) in place.'},
+  {id:'o23', g:'out', n:23, cols:'t',  label:'Security of load', ref:'DVSA 23', help:'Load not moving and not likely to; correct restraint used. If in doubt, get it checked and re-secured.'},
+  {id:'o24', g:'out', n:24, cols:'vt', label:'Number plates', ref:'DVSA 24', help:'Not broken, incomplete, incorrect, badly spaced, dirty, faded or covered.'},
+  {id:'o25', g:'out', n:25, cols:'vt', label:'Reflectors (incl. side reflectors)', ref:'DVSA 25', help:'Not missing, broken, insecure, wrongly fitted, wrong colour or obscured.'},
+  {id:'o26', g:'out', n:26, cols:'vt', label:'Markings & warning plates', ref:'DVSA 26', help:'Conspicuity markings and plates visible, secure, right colour. Dangerous goods: hazard panels correct for the load.'},
+  {id:'o27', g:'out', n:27, cols:'vt', label:'Other equipment (vehicle-specific)', ref:'DVSA 27', help:'Anything specific to the vehicle – tail-lift, loading equipment, fridge unit, curtains, straps.'},
+  {id:'o28', g:'out', n:'', cols:'t', label:'Tug test – king pin locked, trailer holds', ref:'Good practice', help:'With the trailer brake applied, gently pull forward in low gear to prove the coupling is locked.'},
+  {id:'o29', g:'out', n:'', cols:'t', label:'Fridge unit running & at load temperature', ref:'If fitted', na:reeferNA, help:'Unit running, set point correct for the load, no alarms.'},
+
+  {id:'f1', g:'fluid', n:'', cols:'v', label:'Engine oil level', ref:'Good practice', na:s=>isElectric(s)?'v':'', help:'Between min and max on the dipstick/gauge.'},
+  {id:'f2', g:'fluid', n:'', cols:'v', label:'Coolant level', ref:'Good practice', help:'Between min and max when cold.'},
+  {id:'f3', g:'fluid', n:'', cols:'v', label:'Screenwash level', ref:'Good practice', help:'Reservoir topped up.'},
+  {id:'f4', g:'fluid', n:'', cols:'v', label:'Fuel sufficient for the journey', ref:'Good practice', help:'Check the gauge against the planned distance.'},
+  {id:'f5', g:'fluid', n:'', cols:'t', label:'Fridge unit fuel', ref:'If fitted', na:reeferNA, help:'Fridge unit tank has enough fuel for the run.'},
+
+  {id:'d1', g:'docs', n:'', cols:'v', label:'Tachograph – working, correct time, card/chart in, start country entered', ref:'Reg (EU) 165/2014', help:'Driver card inserted (or chart in), manual entries for other work since the last rest made, country symbol entered at the start of the day.'},
+  {id:'d2', g:'docs', n:'', cols:'v', label:'Operator licence disc displayed', ref:'GV(LO) Regs 1995 r.23', help:'Disc for this vehicle on the near side, lower edge of the windscreen, facing forwards.'},
+  {id:'d3', g:'docs', n:'', cols:'v', label:'Driving licence, driver card & Driver CPC card (DQC) carried', ref:'Driver CPC', help:'Carry your DQC when driving professionally; driver card must be your own and in date.'},
+
+  {id:'k1', g:'co', n:'', cols:'v', label:'Dash camera working & uncovered', ref:'Company', help:'Lens clean and unobstructed, recording.'},
+  {id:'k2', g:'co', n:'', cols:'v', label:'Sat nav secured & working (truck profile set)', ref:'Company', help:'Mounted outside the windscreen sweep; height/weight profile set for this vehicle.'},
+  {id:'k3', g:'co', n:'', cols:'v', label:'ADAS warnings clear (AEBS, lane departure)', ref:'Company', help:'No driver-assistance fault lamps.'},
+  {id:'k4', g:'co', n:'', cols:'v', label:'DVS safety equipment (London only)', ref:'TfL DVS permit', na:()=>'v', help:'Only for London Direct Vision Standard work: camera monitoring, sensors, audible turning alarm, warning signage.'},
+];
+const HINTS = {c9:{v:'wear.cabin'}, o12:{v:'wear.chassis',t:'trailer_wear.body'}, o19:{v:'wear.wheels',t:'trailer_wear.wheels'},
+  o15:{v:'wear.engine'}, o27:{t:'trailer_wear.chassis'}, f1:{v:'wear.engine'}};
+const HINT_NAMES = {'wear.cabin':'cab','wear.chassis':'chassis','wear.wheels':'wheels/tyres','wear.engine':'engine',
+  'trailer_wear.body':'body','trailer_wear.wheels':'wheels/tyres','trailer_wear.chassis':'chassis'};
+const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const TIMES = [
+  ['planned_depart','Planned departure',null],['planned_arrival','Planned arrival (deadline)','deadline'],
+  ['depart','Depart','departed'],['site_arrival','Site arrival',null],['on_dock','On dock',null],
+  ['off_dock','Off dock / delivered','delivered'],['site_depart','Site depart',null],['return_base','Return to base',null]];
+const MODES = [['drive','Drive'],['work','Other work'],['poa','Availability'],['rest','Break / Rest']];
+const ICONS = {
+  drive:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M12 14.4V21M9.8 11.2 3.4 9.6M14.2 11.2l6.4-1.6"/></svg>',
+  work:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 20 14 11M19 20 10 11"/><path d="M11 4.5 15.5 9 18 6.5 13.5 2z" fill="currentColor" stroke-width="1"/><path d="M13 4.5 8.5 9 6 6.5 10.5 2z" fill="currentColor" stroke-width="1"/></svg>',
+  poa:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="4" width="16" height="16"/><path d="M4 20 20 4"/></svg>',
+  rest:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 19V7M3 15h18v4M21 15v-2.5A2.5 2.5 0 0 0 18.5 10H11v5"/><circle cx="7" cy="12" r="1.8" fill="currentColor"/></svg>'};
+const MODE_COLOR = {drive:'#2563eb', work:'#d97706', poa:'#64748b', rest:'#16a34a'};
+
+// ================================================================== state
+let S = null, form = null, shiftId = undefined, formRev = 0, dirty = false, saving = false, saveTimer = null;
+let tab = 'check', view = {mode:'live'}, seen = loadSeen(), connected = false, structKey = '';
+let lastEventsLen = -1, lastFiledId = null, revealNet = false;
+let editDirty = false, liveStash = null, tachoScreen = 0, printout = '', scoreScope = 'shift';
+let audioCtx = null, pageChime = {id:0, count:0, next:0};
+let cardFlow = null, hkCapture = null, handingOff = false;
+const appMode = () => (S && S.app) || 'game';
+const isSA = () => appMode() === 'standalone';   // standalone app (FiveM / other games): everything typed by hand
+const isOff = () => appMode() === 'offline';     // launcher's read-only view until the game starts
+const COUNTRIES = ['UK','IRL','F','B','NL','D','L','DK','S','N','FIN','PL','CZ','SK','A','CH','I','E','P','H','RO','BG','GR','TR'];
+
+function loadSeen(){ try { return new Set(JSON.parse(sessionStorage.getItem('rs_seen')||'[]')); } catch { return new Set(); } }
+function markSeen(k){ seen.add(k); try { sessionStorage.setItem('rs_seen', JSON.stringify([...seen].slice(-200))); } catch {} }
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+function fmtGT(gt){ if (gt == null || gt < 0) return ''; const d = Math.floor(gt/1440), m = gt % 1440; return `${DAYS[d%7]} ${pad(Math.floor(m/60))}:${pad(m%60)}`; }
+function fmtDur(min){ if (min == null || min < 0) return '—'; return `${Math.floor(min/60)}h ${pad(min%60)}m`; }
+function fmtHM(min){ if (min == null || min < 0) min = 0; return `${Math.floor(min/60)}:${pad(min%60)}`; }
+function cur(){ return (S && S.game && S.game.currency) || '€'; }
+function units(){ return (S && S.settings && S.settings.units) || 'km'; }
+function dist(km, dp=1){ if (km == null || km < 0 || !isFinite(km)) return ''; const u = units(); return (u==='mi'? km*0.621371 : km).toFixed(dp)+' '+u; }
+function odo(km){ if (km == null || km < 0) return ''; const u = units(); return Math.round(u==='mi'? km*0.621371 : km).toLocaleString('en-GB'); }
+function realDate(iso){ if (!iso) return ''; const [d] = iso.split(' '); const [y,m,dd] = d.split('-'); return `${dd}/${m}/${y.slice(2)}`; }
+function getPath(o, p){ return p.split('.').reduce((a,k)=> a == null ? undefined : a[k], o); }
+function setPath(o, p, v){ const ks = p.split('.'); let a = o; for (let i=0;i<ks.length-1;i++){ if (a[ks[i]] == null || typeof a[ks[i]] !== 'object') a[ks[i]] = {}; a = a[ks[i]]; } a[ks[ks.length-1]] = v; }
+function isReefer(t){ return !!t && /refriger|reefer|fridge|frigo/i.test(`${t.body||t.trailer_body||''} ${t.name||t.trailer_name||''} ${t.trailer_id||''}`); }
+function isElectric(s){ return !!s && s.fuel_capacity === 0 && s.adblue_capacity === 0 && !!s.truck_name; }
+function normPlate(p){ return String(p||'').toUpperCase().replace(/[^A-Z0-9]/g,''); }
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove('show'), 2800); }
+function nowGT(){ return S && S.game ? S.game.time : -1; }
+const isRemoteDevice = !['127.0.0.1','localhost','::1','[::1]'].includes(location.hostname);
+
+async function api(path, opts={}){
+  const r = await fetch(path, {cache:'no-store', ...opts});
+  let j; try { j = await r.json(); } catch { j = {ok:false}; }
+  j.httpStatus = r.status;
+  return j;
+}
+
+// ===================================================== streamer mode masks
+function netPort(){ return revealNet ? String(S ? S.port : '') : '•••••'; }
+function netIP(){ return revealNet ? (S && S.lan_ip ? S.lan_ip : 'unknown') : '•••.•••.•••.•••'; }
+function maskPath(p){ p = String(p||''); if (revealNet) return p; return p.replace(/^([A-Za-z]:\\Users\\)[^\\]+/i, '$1•••').replace(/^(\/home\/|\/Users\/)[^/]+/, '$1•••'); }
+function localUrl(path=''){ return `http://127.0.0.1:${netPort()}/${path}`; }
+
+// ============================================================ form model
+function colsOf(f){
+  const cols = [{key:'vpre', kind:'v', phase:'pre'}, {key:'vpost', kind:'v', phase:'post'}];
+  (f.trailers||[]).forEach((t,i) => { cols.push({key:`t${i}pre`, kind:'t', ti:i, phase:'pre'}); cols.push({key:`t${i}post`, kind:'t', ti:i, phase:'post'}); });
+  return cols;
+}
+function jobOf(shift, t){ return (t && t.job !== '' && t.job != null && shift && shift.jobs) ? shift.jobs[+t.job] : null; }
+function tPlate(shift, t){ if (!t) return ''; if (t.plate) return t.plate; const j = jobOf(shift, t); return j ? (j.trailer_plate || '') : ''; }
+function tName(shift, t){ if (!t) return ''; if (t.name) return t.name; const j = jobOf(shift, t); return j ? ([j.trailer_brand, j.trailer_name].filter(Boolean).join(' ') || j.trailer_body || '') : ''; }
+function curShift(){ return view.mode === 'live' ? (S && S.shift) : view.shift; }
+function colName(f, col){ if (col.kind === 'v') return 'Vehicle 1'; const t = f.trailers[col.ti]; const pl = tPlate(curShift(), t); return `Trailer ${col.ti+1}${pl ? ' ('+pl+')' : ''}`; }
+function initColumn(f, shift, colKey, trailer){
+  for (const it of CHECKS){
+    if (!f.checks[it.id]) f.checks[it.id] = {};
+    const kind = colKey[0];
+    if (!it.cols.includes(kind)) continue;
+    const na = it.na ? it.na(shift, trailer) : '';
+    if (f.checks[it.id][colKey] === undefined) f.checks[it.id][colKey] = na.includes(kind) ? 'na' : '';
+  }
+}
+function newTrailer(plate, name, body, job){ return {plate:plate||'', name:name||'', body:body||'', job:job==null?'':String(job), height_ft:'', height_in:'', pre_signed:false, post_signed:false}; }
+function addTrailerTo(f, shift, tr){
+  f.trailers.push(tr);
+  const i = f.trailers.length - 1;
+  initColumn(f, shift, `t${i}pre`, tr); initColumn(f, shift, `t${i}post`, tr);
+  return i;
+}
+function newForm(shift, st){
+  const f = {v:2, driver_name: st.driver_name || '', driver_number: st.driver_number || '', company_name: st.company_name || '',
+    trailers:[], checks:{}, defects:{}, runs:{}, decl:{}, post:{}, tacho_end:{},
+    pre_name: st.driver_name || '', post_name: st.driver_name || '', pre_signed:false, post_signed:false, decl_signed:false};
+  initColumn(f, shift, 'vpre', null); initColumn(f, shift, 'vpost', null);
+  const j = shift.jobs && shift.jobs[0];
+  if (j) addTrailerTo(f, shift, newTrailer('', '', j.trailer_body, 0));  // plate/type follow the job until you type over them
+  else if (S && S.game && S.game.trailer && S.game.trailer.plate) { const t = S.game.trailer; addTrailerTo(f, shift, newTrailer(t.plate, [t.brand,t.name].filter(Boolean).join(' '), t.body, null)); }
+  f.synced_jobs = j ? 1 : 0;
+  return f;
+}
+// v1.0 sheets: one job, columns tpre/tpost, fields at top level
+function migrateV1Form(f, shift){
+  const out = newForm({...shift, jobs:[]}, {});
+  Object.assign(out, {driver_name:f.driver_name||'', driver_number:f.driver_number||'', company_name:f.company_name||'', pre_name:f.pre_name||'', post_name:f.post_name||'',
+    pre_sig:f.pre_sig, post_sig:f.post_sig, decl_sig:f.decl_sig, decl:f.decl||{}, decl_signed:!!f.decl_signed, pre_signed:!!f.pre_signed, post_signed:!!f.post_signed,
+    pre_signed_real:f.pre_signed_real, post:f.post||{}, tacho_end:f.tacho||{}, notes:f.notes||'', diesel_added:f.diesel_added, adblue_added:f.adblue_added});
+  const j = shift.jobs[0] || {};
+  out.trailers = [newTrailer(j.trailer_plate, j.trailer_name, j.trailer_body, 0)];
+  Object.assign(out.trailers[0], {height_ft:f.height_ft||'', height_in:f.height_in||'', pre_signed:!!f.pre_signed, post_signed:!!f.post_signed});
+  out.checks = {};
+  for (const [id, c] of Object.entries(f.checks||{})) out.checks[id] = {vpre:c.vpre||'', vpost:c.vpost||'', t0pre:c.tpre||'', t0post:c.tpost||''};
+  out.defects = {};
+  for (const [k, d] of Object.entries(f.defects||{})) out.defects[k.replace('|tpre','|t0pre').replace('|tpost','|t0post')] = d;
+  out.runs = {'0': {run_no:f.run_no||'1', times:f.times||{}, temps:f.temps||{}, receipt:f.receipt||{}, seal_no:f.seal_no||'', seal_ok:f.seal_ok||'',
+    units_delivered:f.units_delivered||'', cages_collected:f.cages_collected||'', pallets_collected:f.pallets_collected||'', restraints:f.restraints||'', load_temp:f.load_temp||'', diversions:f.diversions||''}};
+  return out;
+}
+function parseForm(shift, st){
+  let f = null;
+  try { if (shift.form) f = JSON.parse(shift.form); } catch { f = null; }
+  if (!f || typeof f !== 'object') return newForm(shift, st || {});
+  if (!f.v || f.v < 2) return migrateV1Form(f, shift);
+  const base = newForm({...shift, jobs:[]}, st || {});
+  if (f.synced_jobs === undefined) f.synced_jobs = (shift.jobs || []).length;  // v1.1 sheets: don't add columns retroactively
+  for (const k of Object.keys(base)) if (f[k] === undefined) f[k] = base[k];
+  initColumn(f, shift, 'vpre', null); initColumn(f, shift, 'vpost', null);
+  f.trailers.forEach((t,i) => { initColumn(f, shift, `t${i}pre`, t); initColumn(f, shift, `t${i}post`, t); });
+  return f;
+}
+// v1.0 archives were one job per file
+function normShift(x){
+  if (Array.isArray(x.jobs)) return x;
+  const job = {...x};
+  return {id:x.id, status:'closed', origin:x.origin, created_real:x.created_real, truck_brand:x.truck_brand, truck_name:x.truck_name, truck_plate:x.truck_plate,
+    fuel_capacity:x.fuel_capacity, adblue_capacity:x.adblue_capacity, start_gt:x.accepted_gt, start_odo:x.start_odo, end_odo:x.end_odo, end_gt:x.delivered_gt,
+    fuel_added:x.fuel_added||0, adblue_added:x.adblue_added||0, truck_signed:x.pre_signed, end_signed:x.post_signed, moved_before_check:x.moved_before_check,
+    fines_count:x.fines_count||0, fines_total:x.fines_total||0, revenue_total:x.revenue||0, drive_min:x.drive_min||0, work_min:0, poa_min:0, rest_min:0,
+    filed:x.filed, filed_real:x.filed_real, jobs:[job], events:x.events||[], form:x.form||'',
+    tacho_summary:{cont_drive_min:x.cont_drive_min||0, daily_drive_min:x.daily_drive_min||0, breaks_taken:x.breaks_taken||0}, tacho_segments:[]};
+}
+// Own truck: every new job gets its own trailer column (T2, T3 ...) automatically.
+function syncTrailerColumns(f, shift){
+  if (!f || !shift || shift.owned === false) return false;
+  let changed = false;
+  for (let i = f.synced_jobs || 0; i < shift.jobs.length; i++){
+    if (!f.trailers.some(t => t.job === String(i))) addTrailerTo(f, shift, newTrailer('', '', shift.jobs[i].trailer_body, i));
+    f.synced_jobs = i + 1; changed = true;
+  }
+  return changed;
+}
+function computeSig(f, shift){
+  const t = [];
+  if (f.pre_signed) t.push('truck');
+  (f.trailers||[]).forEach(tr => {
+    const p = normPlate(tPlate(shift, tr)) || '*';
+    if (tr.pre_signed){ t.push('t:'+p); if (tr.job !== '' && tr.job != null) t.push('t:#'+tr.job); }
+    if (tr.post_signed){ t.push('d:'+p); if (tr.job !== '' && tr.job != null) t.push('d:#'+tr.job); }
+  });
+  if (f.post_signed) t.push('end');
+  return [...new Set(t)].join(',');
+}
+
+// =============================================================== context
+function ctx(){
+  if (view.mode === 'archive') return {shift:view.shift, form:view.form, st:(S&&S.settings)||{}, ro:true, live:null, tacho:null};
+  if (view.mode === 'edit') return {shift:view.shift, form, st:(S&&S.settings)||{}, ro:false, edit:true, live:null, tacho:null};
+  return {shift:S && S.shift, form, st:(S&&S.settings)||{}, ro:isOff(), live:S && S.game, tacho:S && S.tacho, sa:isSA()};
+}
+const editable = () => view.mode !== 'archive' && !(view.mode === 'live' && isOff());
+function company(c){ return (c.form && c.form.company_name) || c.st.company_name || 'Your Haulage Co.'; }
+function visibleChecks(c){ return CHECKS.filter(it => GROUPS.find(g=>g.id===it.g).company ? (c.st.show_company_checks !== false) : true); }
+function liveOdo(c){ return c.live && c.live.odometer >= 0 ? c.live.odometer : -1; }
+function shiftEndOdo(c){ const s = c.shift; return s.end_odo >= 0 ? s.end_odo : (s.status === 'open' ? liveOdo(c) : -1); }
+function jobEndOdo(c, j){ return j.end_odo >= 0 ? j.end_odo : (j.status === 'active' && c.shift.status === 'open' ? liveOdo(c) : -1); }
+
+function autoVal(key, c){
+  const s = c.shift; if (!s) return '';
+  if (key.startsWith('j.')){
+    const [, field, idx] = key.split('.'); const j = s.jobs[+idx]; if (!j) return '';
+    switch (field){
+      case 'trailer_plate': return j.trailer_plate || j.trailer_id;
+      case 'trailer_name': return [j.trailer_brand, j.trailer_name].filter(Boolean).join(' ') || j.trailer_body;
+      case 'loaded': return fmtGT(j.loaded_gt);
+      case 'start_odo': return odo(j.start_odo);
+      case 'end_odo': return odo(jobEndOdo(c, j));
+      case 'total': { const e = jobEndOdo(c, j); return (j.start_odo>=0 && e>=0) ? dist(e - j.start_odo) : ''; }
+      case 'deadline': return fmtGT(j.delivery_deadline_gt);
+      case 'departed': return fmtGT(j.departed_gt);
+      case 'delivered': return fmtGT(j.delivered_gt);
+      case 'units': return j.cargo_unit_count ? String(j.cargo_unit_count) : '';
+      case 'tdep': return j.temp_depart > -900 ? j.temp_depart.toFixed(1) : '';
+      case 'tarr': return j.temp_arrive > -900 ? j.temp_arrive.toFixed(1) : '';
+      case 'damage': { const d = Math.max(j.delivered_cargo_damage, j.max_cargo_damage); return d > 0 || (d === 0 && j.status === 'delivered') ? (d*100).toFixed(1)+'%' : ''; }
+      case 'diversions': { const to = j.delivered_gt >= 0 ? j.delivered_gt : (j.cancelled_gt >= 0 ? j.cancelled_gt : 1e12);
+        return (s.events||[]).filter(e => (e.type==='ferry'||e.type==='train') && e.gt >= j.accepted_gt && e.gt <= to).map(e=>e.text.split(' (')[0]).join('; '); }
+    }
+    return '';
+  }
+  switch (key){
+    case 'plate': return s.truck_plate;
+    case 'date': return realDate(s.created_real);
+    case 'start_odo': return odo(s.start_odo);
+    case 'end_odo': return odo(shiftEndOdo(c));
+    case 'total': { const e = shiftEndOdo(c); return (s.start_odo>=0 && e>=0) ? dist(e - s.start_odo) : ''; }
+    case 'start': return fmtGT(s.start_gt);
+    case 'finish': return fmtGT(s.end_gt >= 0 ? s.end_gt : s.end_signed_gt);
+    case 'diesel_added': return s.fuel_added > 0.05 ? s.fuel_added.toFixed(1) : '0';
+    case 'adblue_added': return s.adblue_added > 0.05 ? s.adblue_added.toFixed(1) : '0';
+  }
+  return '';
+}
+
+// ========================================================= HTML helpers
+function inp(c, path, o={}){
+  const v = getPath(c.form, path); const auto = o.auto || null;
+  const showAuto = auto && (v == null || v === '');
+  const val = showAuto ? autoVal(auto, c) : (v ?? '');
+  const dis = (c.ro || o.ro) ? ' disabled' : '';
+  return `<input class="f${showAuto?' is-auto':''}${o.cls?' '+o.cls:''}" data-f="${path}"${auto?` data-auto="${auto}"`:''} value="${esc(val)}" placeholder="${esc(o.ph||'')}"${dis}${o.w?` style="width:${o.w}"`:''} autocomplete="off">`;
+}
+function sel(c, path, opts, o={}){
+  const v = getPath(c.form, path) ?? '';
+  const dis = (c.ro || o.ro) ? ' disabled' : '';
+  return `<select class="f" data-f="${path}"${dis}>${opts.map(x=>{ const [val,lab] = Array.isArray(x)?x:[x,x]; return `<option value="${esc(val)}"${String(val)===String(v)?' selected':''}>${esc(lab)}</option>`; }).join('')}</select>`;
+}
+const YN = [['',''],['Yes','Yes'],['No','No'],['N/A','N/A']];
+function cb(c, path, label, o={}){
+  const v = !!getPath(c.form, path); const dis = (c.ro || o.ro) ? ' disabled' : '';
+  return `<label class="cb"><input type="checkbox" data-f="${path}"${v?' checked':''}${dis}><span>${label}</span></label>`;
+}
+function txt(c, path, o={}){
+  const v = getPath(c.form, path) ?? ''; const dis = (c.ro || o.ro) ? ' disabled' : '';
+  return `<textarea class="f" data-f="${path}" rows="${o.rows||2}" placeholder="${esc(o.ph||'')}"${dis}>${esc(v)}</textarea>`;
+}
+function sig(c, key, locked){
+  return `<div class="sigwrap"><canvas class="sig${(c.ro||locked)?' locked':''}" data-sig="${key}" width="600" height="152"></canvas>
+    <div class="sigbtns noprint">${(c.ro||locked)?'':`<button class="btn small" data-sigclear="${key}">Clear</button>`}<span style="font-size:11px;color:#777">${(c.ro||locked)?'':'Sign with mouse, pen or finger'}</span></div></div>`;
+}
+function symbol(v){ return v==='ok' ? '✓' : v==='def' ? '✗' : v==='na' ? 'N/A' : ''; }
+function hintChip(it, kind, c){
+  if (!c.live || !HINTS[it.id] || !HINTS[it.id][kind]) return '';
+  const k = HINTS[it.id][kind]; const val = getPath(c.live, k);
+  if (val == null || val < 0.05) return '';
+  return `<span class="chip ${val>=0.25?'hi':'lo'} noprint" title="Damage reported by the game for the ${kind==='v'?'truck':'trailer you are pulling'}">${kind==='v'?'TRK':'TRL'} ${HINT_NAMES[k]} ${Math.round(val*100)}%</span>`;
+}
+function colLocked(c, col){
+  if (c.ro) return true;
+  const f = c.form;
+  if (col.kind === 'v') return col.phase === 'pre' ? !!f.pre_signed : !!f.post_signed;
+  const t = f.trailers[col.ti]; if (!t) return true;
+  return col.phase === 'pre' ? !!t.pre_signed : !!t.post_signed;
+}
+
+// ============================================================= rendering
+function headerTable(c){
+  const s = c.shift, f = c.form;
+  const plates = f.trailers.map((t,i)=>`T${i+1} ${tPlate(s,t)||'?'}`).join(' · ') || '—';
+  return `<table class="form hdr">
+    <tr><th>Driver's name</th><td>${inp(c,'driver_name')}</td><th>Unit reg</th><td>${inp(c,'unit_reg',{auto:'plate'})}</td>
+        <th>Start mileage</th><td>${inp(c,'start_mileage',{auto:'start_odo'})}</td><th>End mileage</th><td>${inp(c,'end_mileage',{auto:'end_odo'})}</td></tr>
+    <tr><th>Date</th><td>${inp(c,'date',{auto:'date'})}</td><th>Driver no.</th><td>${inp(c,'driver_number')}</td>
+        <th>Shift start</th><td>${inp(c,'shift_start',{auto:'start'})}</td><th>Total</th><td>${inp(c,'total_dist',{auto:'total'})}</td></tr>
+    <tr><th>Truck</th><td class="autotxt">${esc([s.truck_brand,s.truck_name].filter(Boolean).join(' '))}</td><th>Trailers</th><td colspan="3" class="autotxt">${esc(plates)}</td>
+        <th>Runs</th><td class="autotxt">${s.jobs.length}</td></tr>
+  </table>`;
+}
+
+function renderGroup(c, g){
+  const items = visibleChecks(c).filter(it => it.g === g.id);
+  if (!items.length) return '';
+  const f = c.form, s = c.shift;
+  const hasT = items.some(it => it.cols.includes('t'));
+  const cols = colsOf(f).filter(col => col.kind === 'v' || hasT);
+  const vehHead = [`<th class="veh" colspan="2">Vehicle 1${s.truck_plate?' · '+esc(s.truck_plate):''}</th>`];
+  if (hasT) f.trailers.forEach((t,i) => { const pl = tPlate(s,t); const j = jobOf(s,t); vehHead.push(`<th class="veh t" colspan="2">Trailer ${i+1}${pl?' · '+esc(pl):''}${j?` <span style="font-weight:400">(Run ${+t.job+1})</span>`:''}</th>`); });
+  const allBtns = cols.map(col => {
+    const lock = colLocked(c, col);
+    const any = items.some(it => it.cols.includes(col.kind));
+    return `<th class="c">${(!lock && any) ? `<button class="allok noprint" data-allok="${g.id}|${col.key}" title="Tick every blank box in this column">all ✓</button>` : ''}</th>`;
+  }).join('');
+  let rows = '';
+  for (const it of items){
+    const ch = f.checks[it.id] || {};
+    let chips = hintChip(it,'v',c) + (hasT ? hintChip(it,'t',c) : '');
+    rows += `<tr><td class="lbl"><span class="num">${it.n||''}</span>${esc(it.label)} ${chips}<div class="help">${esc(it.help)} <span class="ref">${esc(it.ref)}</span></div></td>`;
+    for (const col of cols){
+      if (!it.cols.includes(col.kind)) { rows += `<td class="c shade"></td>`; continue; }
+      const lock = colLocked(c, col); const v = ch[col.key] || '';
+      rows += `<td class="c${lock?' locked':''}"><button class="cell" data-cell="${it.id}|${col.key}" data-v="${v}"${lock?' disabled':''} title="${esc(it.label)} – ${esc(colName(f,col))} ${col.phase==='pre'?'pre-use':'post-use'}">${symbol(v)}</button></td>`;
+    }
+    rows += `</tr>`;
+  }
+  const head1 = cols.map(col => `<th class="c">${col.phase==='pre'?'Pre':'Post'}<br><small>${col.kind==='v'?'V1':'T'+(col.ti+1)}</small></th>`).join('');
+  return `<div class="scroll"><table class="form checks">
+    <thead><tr><th class="grp" rowspan="2">${esc(g.title)} <small style="font-weight:400;color:#666;font-size:11px">${esc(g.sub)}</small></th>${vehHead.join('')}</tr>
+    <tr>${head1}</tr>
+    <tr><th style="font-weight:400;font-size:11px;color:#555">✓ OK &nbsp; ✗ defect &nbsp; N/A not applicable</th>${allBtns}</tr></thead>
+    <tbody>${rows}</tbody></table></div>`;
+}
+
+function defectEntries(c, phase){
+  const out = []; const f = c.form;
+  const cols = colsOf(f).filter(col => col.phase === phase);
+  for (const it of visibleChecks(c)){
+    const ch = f.checks[it.id] || {};
+    for (const col of cols){
+      if (!it.cols.includes(col.kind)) continue;
+      if (ch[col.key] === 'def') out.push({it, col, key:`${it.id}|${col.key}`, d: f.defects[`${it.id}|${col.key}`] || {}});
+    }
+  }
+  return out;
+}
+
+function renderDefects(c, phase){
+  const list = defectEntries(c, phase);
+  const title = phase==='pre' ? 'Pre-departure / pre-use' : 'Post-departure / post-use';
+  let body;
+  if (!list.length) body = `<tr><td colspan="5"><span class="nil">NIL DEFECTS</span></td></tr>`;
+  else body = list.map(e => { const lock = colLocked(c, e.col); return `<tr>
+      <td style="width:26%"><b>${esc(e.it.label)}</b></td><td style="width:150px;white-space:nowrap" class="autotxt">${esc(colName(c.form, e.col))}</td>
+      <td>${inp(c,`defects.${e.key}.desc`,{ph:'Describe the defect / symptoms', ro:lock})}</td>
+      <td style="width:190px">${sel(c,`defects.${e.key}.assess`,[['minor','Not dangerous – report'],['dangerous','DANGEROUS – do not drive']],{ro:lock})}</td>
+      <td style="width:170px">${inp(c,`defects.${e.key}.reported_to`,{ph:'Reported to', ro:lock})}</td></tr>`; }).join('');
+  return `<h2 class="sec">Description of any defect raised – ${title} <small>(if no defects: NIL DEFECTS)</small></h2>
+   <div class="scroll"><table class="form"><thead><tr><th>Item</th><th>Vehicle</th><th>Details of defect / symptoms</th><th>Driver's assessment</th><th>Reported to</th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+// what must be filled before a sign-off
+function colMissing(c, colKey){
+  const miss = []; const f = c.form; const col = colsOf(f).find(x => x.key === colKey); if (!col) return miss;
+  for (const it of visibleChecks(c)) if (it.cols.includes(col.kind) && !(f.checks[it.id]||{})[colKey]) miss.push(`${it.label} (${col.kind==='v'?'truck':'T'+(col.ti+1)} ${col.phase})`);
+  for (const e of defectEntries(c, col.phase)) if (e.col.key === colKey && !(e.d.desc||'').trim()) miss.push(`Describe the defect: ${e.it.label} (${colName(f, col)})`);
+  return miss;
+}
+function trailerPreMissing(c, i){
+  const t = c.form.trailers[i]; const miss = colMissing(c, `t${i}pre`);
+  if (!String(t.height_ft||'').trim()) miss.push(`Travelling height for trailer ${i+1}`);
+  return miss;
+}
+function startMissing(c){
+  const f = c.form; let miss = colMissing(c, 'vpre');
+  f.trailers.forEach((t,i) => { if (!t.pre_signed) miss = miss.concat(trailerPreMissing(c, i)); });
+  if (!f.pre_sig && !(f.pre_name||'').trim()) miss.push('Your signature or printed name');
+  return miss;
+}
+function endMissing(c){
+  const f = c.form; let miss = colMissing(c, 'vpost');
+  f.trailers.forEach((t,i) => { if (!t.post_signed) miss = miss.concat(colMissing(c, `t${i}post`)); });
+  if (!f.post_sig && !(f.post_name||'').trim()) miss.push('Your signature or printed name');
+  return miss;
+}
+function missingHtml(c, phase){
+  const f = c.form; if (c.ro || (phase==='pre' ? f.pre_signed : f.post_signed)) return '';
+  const miss = phase==='pre' ? startMissing(c) : endMissing(c);
+  if (!miss.length) return `<div class="noprint" style="margin-top:6px;font-size:12.5px;color:var(--ok)">Everything is filled in – ready to sign.</div>`;
+  return `<div class="noprint" style="margin-top:6px;font-size:12.5px;color:#555">Still to complete (${miss.length}):</div><ul class="missing noprint">${miss.slice(0,8).map(m=>`<li>${esc(m)}</li>`).join('')}${miss.length>8?`<li>…and ${miss.length-8} more</li>`:''}</ul>`;
+}
+function updateMissing(){ const c = ctx(); if (!c.shift || !c.form) return; for (const el of $$('[data-missing]')) el.innerHTML = missingHtml(c, el.dataset.missing); }
+
+function trailerPanel(c){
+  const f = c.form, s = c.shift;
+  const runOpts = [['','—']].concat(s.jobs.map((j,i)=>[String(i), `Run ${i+1}`]));
+  const rows = f.trailers.map((t,i) => {
+    const preCell = t.pre_signed ? `<span class="signed">✓ ${esc(t.pre_signed_at||'signed')}</span>${c.ro?'':` <button class="btn small noprint" data-act="unsign-tpre" data-ti="${i}">Undo</button>`}`
+      : (c.ro ? '<span class="hand">Not signed</span>' : (!f.pre_signed ? '<span class="pending">Signed with the shift start check below</span>' : `<button class="btn small go noprint" data-act="sign-tpre" data-ti="${i}">Sign T${i+1} pre-use check</button>`));
+    const dropCell = t.post_signed ? `<span class="signed">✓ ${esc(t.post_signed_at||'signed')}</span>${c.ro?'':` <button class="btn small noprint" data-act="unsign-tpost" data-ti="${i}">Undo</button>`}`
+      : (c.ro ? '<span class="hand">Not signed</span>' : `<button class="btn small noprint" data-act="sign-tpost" data-ti="${i}">Sign T${i+1} drop check</button>`);
+    const canRemove = !c.ro && i === f.trailers.length-1 && !t.pre_signed && !t.post_signed;
+    const m = (parseFloat(t.height_ft)||0)*12 + (parseFloat(t.height_in)||0);
+    const linked = t.job !== '' && t.job != null && s.jobs[+t.job];
+    return `<tr><th>T${i+1}</th><td>${inp(c,`trailers.${i}.plate`,{ph:'Plate / fleet no.', ro:t.pre_signed, auto: linked ? `j.trailer_plate.${t.job}` : null})}</td><td>${inp(c,`trailers.${i}.name`,{ph:'Type', ro:t.pre_signed, auto: linked ? `j.trailer_name.${t.job}` : null})}</td>
+      <td style="width:90px">${sel(c,`trailers.${i}.job`,runOpts)}</td>
+      <td style="white-space:nowrap"><span style="display:inline-flex;gap:3px;align-items:center">${inp(c,`trailers.${i}.height_ft`,{w:'44px',ph:'ft',ro:t.pre_signed})}′ ${inp(c,`trailers.${i}.height_in`,{w:'44px',ph:'in',ro:t.pre_signed})}″ <span class="autotxt" data-live="th${i}">${m?'= '+(m*0.0254).toFixed(2)+' m':''}</span></span></td>
+      <td>${preCell}</td><td>${dropCell}</td><td class="noprint" style="width:34px">${canRemove?`<button class="btn small danger" data-act="rm-trailer" data-ti="${i}" title="Remove this trailer column">✕</button>`:''}</td></tr>`;
+  }).join('');
+  return `<h2 class="sec">Trailers on this shift <small>${s.owned === false ? 'company truck – one job on this sheet' : 'own truck – every new job adds a trailer column automatically'}; each needs a pre-use check before you pull it and a drop check when you leave it</small>${c.ro?'':'<button class="btn small primary noprint" data-act="add-trailer">+ Add trailer</button>'}</h2>
+    <div class="scroll"><table class="form"><thead><tr><th></th><th>Trailer number / plate</th><th>Type</th><th>Run</th><th>Travelling height</th><th>Pre-use check</th><th>Drop check</th><th class="noprint"></th></tr></thead>
+    <tbody>${rows || `<tr><td colspan="8" class="autotxt">No trailer on the sheet yet – press “+ Add trailer” when you couple one.</td></tr>`}</tbody></table></div>`;
+}
+
+function renderCheck(c){
+  const s = c.shift, f = c.form, L = c.live;
+  const fuelPct = L && L.fuel_capacity > 0 && L.fuel >= 0 ? Math.round(100*L.fuel/L.fuel_capacity) : null;
+  const adPct = L && L.adblue_capacity > 0 && L.adblue >= 0 ? Math.round(100*L.adblue/L.adblue_capacity) : null;
+  const wide = f.trailers.length >= 2;
+  const signBlock = f.pre_signed
+    ? `<span class="signed">✓ Shift start check signed${f.pre_signed_at?' · '+esc(f.pre_signed_at)+' (game)':''}${f.pre_signed_real?' · '+esc(f.pre_signed_real):''}</span>
+       ${c.ro?'':`<button class="btn small noprint" data-act="unsign-pre">Withdraw signature to edit</button>`}`
+    : (c.ro ? `<span class="hand">Not signed</span>` : `<button class="btn go" data-act="sign-pre">Sign off shift start check</button>`);
+  const left = `${renderGroup(c, GROUPS[0])}<div class="mt"></div>${renderGroup(c, GROUPS[2])}<div class="mt"></div>${renderGroup(c, GROUPS[3])}<div class="mt"></div>${renderGroup(c, GROUPS[4])}
+      <table class="form mt">
+        <tr><th>Diesel refuelled this shift (L)</th><td>${inp(c,'diesel_added',{auto:'diesel_added'})}</td></tr>
+        <tr><th>AdBlue refuelled this shift (L)</th><td>${inp(c,'adblue_added',{auto:'adblue_added'})}</td></tr>
+        <tr><th>Fridge fuel refuelled (L)</th><td>${inp(c,'fridge_fuel_added')}</td></tr>
+        ${L ? `<tr class="noprint"><th>Gauges now</th><td class="autotxt">Fuel <span data-live="fuel_pct">${fuelPct??'–'}</span>% · AdBlue <span data-live="ad_pct">${adPct??'–'}</span>%</td></tr>` : ''}
+      </table>`;
+  return `
+  <div class="sheet-head"><div class="title-box"><h1>${esc(company(c))} – Daily Check Sheet</h1><div class="legal">HGV daily walkaround check &amp; defect report · one sheet per shift</div></div>${headerTable(c)}</div>
+  <p class="instr">If a defect is found put a cross ✗ in the box and describe it in the defect section. If there are no defects tick every relevant box – the defect report then reads NIL DEFECTS. Truck post-use (Post V1) is done when you finish your shift.</p>
+  <div class="toolbar noprint">
+    <label class="cb" style="margin:0"><input type="checkbox" id="helpToggle"${document.body.classList.contains('showhelp')?' checked':''}> Show DVSA guidance for each item</label>
+    <span style="color:#666">Click a box to cycle ✓ → ✗ → N/A → blank.</span>
+    ${c.ro?'':'<button class="btn small primary" data-act="add-trailer" style="margin-left:auto">+ Add trailer</button>'}
+  </div>
+  <div class="checks-wrap${wide?' one':''}">
+    <div>${left}</div>
+    <div>${renderGroup(c, GROUPS[1])}</div>
+  </div>
+  ${trailerPanel(c)}
+  ${renderDefects(c,'pre')}
+  <div class="signoff">
+    <p style="margin:0 0 8px"><b>I confirm that I have checked my vehicle and trailer(s) for any defects and recorded the information accurately.</b> <span style="font-size:12px;color:#555">Signs Pre V1 and any trailer columns not yet signed.</span></p>
+    <div class="row">
+      <div class="fld">Print name${inp(c,'pre_name',{ro:f.pre_signed})}</div>
+      ${sig(c,'pre_sig',f.pre_signed)}
+      <div class="fld">Date<span class="hand">${esc(autoVal('date',c))}</span></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${signBlock}</div>
+    </div>
+    <div data-missing="pre">${missingHtml(c,'pre')}</div>
+  </div>
+  ${renderDefects(c,'post')}
+  <p class="legalnote">Record every item checked each day and report all defects in writing, including any found during the journey. The record must show the vehicle registration, date, defect details, your assessment, your name and who it was reported to. A dangerous defect must be fixed before the vehicle is used. Based on the DVSA HGV daily walkaround check guidance.</p>`;
+}
+
+// ---------------------------------------------------------- tachograph
+function tachoView(c){
+  if (c.tacho) return c.tacho;
+  const t = c.shift && c.shift.tacho_summary; if (!t) return null;
+  return {...t, archived:true};
+}
+function chartSVG(segs, from, to){
+  if (!segs || !segs.length || to <= from) return '<p class="autotxt">No tachograph activity recorded yet.</p>';
+  const start = Math.floor(from/60)*60, end = Math.max(start+240, Math.ceil(to/60)*60), span = end - start;
+  const W = 1000, L = 124, R = 8, rowH = 20, top = 18, H = top + rowH*4 + 22;
+  const x = t => L + (W-L-R) * (t - start) / span;
+  const rows = ['drive','work','poa','rest'], names = {drive:'Drive', work:'Other work', poa:'POA', rest:'Break/Rest'};
+  let g = '';
+  rows.forEach((m,i) => { g += `<rect x="${L}" y="${top+i*rowH}" width="${W-L-R}" height="${rowH-2}" fill="#f4f5f7"/><text x="4" y="${top+i*rowH+14}" font-size="12" fill="#333">${names[m]}</text>`; });
+  const step = span <= 12*60 ? 60 : span <= 30*60 ? 180 : 360;
+  for (let t = start; t <= end; t += step){ const xx = x(t); g += `<line x1="${xx}" x2="${xx}" y1="${top-4}" y2="${top+rowH*4}" stroke="#c9ced8" stroke-width="1"/><text x="${xx}" y="${H-6}" font-size="11" text-anchor="middle" fill="#555">${fmtGT(t)}</text>`; }
+  const totals = {drive:0, work:0, poa:0, rest:0};
+  for (const sg of segs){
+    const [a0,b0,m] = Array.isArray(sg) ? sg : [sg.start, sg.end, sg.mode];
+    const a = Math.max(a0, from), b = Math.min(b0, to); if (b <= a || !(m in totals)) continue;
+    totals[m] += b - a;
+    const i = rows.indexOf(m);
+    g += `<rect x="${x(a)}" y="${top+i*rowH+2}" width="${Math.max(1.2, x(b)-x(a))}" height="${rowH-6}" fill="${MODE_COLOR[m]}"/>`;
+  }
+  rows.forEach((m,i) => { g += `<text x="${L-6}" y="${top+i*rowH+14}" font-size="11" text-anchor="end" fill="#555">${fmtHM(totals[m])}</text>`; });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Tachograph activity chart" style="max-height:170px">${g}</svg>`;
+}
+function hoursBlock(c){
+  const t = tachoView(c) || {};
+  const s = c.shift;
+  const segs = c.tacho ? c.tacho.segs : (s.tacho_segments || []);
+  const to = c.tacho ? c.tacho.now : (s.end_gt >= 0 ? s.end_gt : s.start_gt);
+  return `<h2 class="sec">Drivers' hours &amp; working time <small>${c.sa ? 'tachograph clock' : 'tachograph, in-game time'} · ${c.tacho?'live':'at end of shift'}</small></h2>
+  <div class="grid4">
+    <div class="box"><div>Driving since last break</div><div class="hand" style="font-size:20px" data-live="cont">${fmtDur(t.cont_drive_min)}</div><div class="bar"><i data-livebar="cont"></i></div><small>45 min break (or 15 + 30) by 4h30</small></div>
+    <div class="box"><div>Daily driving</div><div class="hand" style="font-size:20px" data-live="daily">${fmtDur(t.daily_drive_min)}</div><div class="bar"><i data-livebar="daily"></i></div><small>Limit 9h (10h twice a week)</small></div>
+    <div class="box"><div>Working since a break <small>(WTD)</small></div><div class="hand" style="font-size:20px" data-live="wsb">${fmtDur(t.work_since_break_min)}</div><div class="bar"><i data-livebar="wsb"></i></div><small>Max 6h without a 15 min break</small></div>
+    <div class="box"><div>This shift</div><dl class="kv" style="margin-top:4px"><dt>Drive</dt><dd data-live="s_drive">${fmtDur(s.drive_min)}</dd><dt>Other work</dt><dd data-live="s_work">${fmtDur(s.work_min)}</dd><dt>POA</dt><dd data-live="s_poa">${fmtDur(s.poa_min)}</dd><dt>Break/Rest</dt><dd data-live="s_rest">${fmtDur(s.rest_min)}</dd></dl></div>
+  </div>
+  <div class="mt" data-chart="shift">${chartSVG(segs, s.start_gt, to)}</div>
+  <div class="legend">${MODES.map(([m,n])=>`<span><i style="background:${MODE_COLOR[m]}"></i>${n}</span>`).join('')}</div>`;
+}
+
+function renderTachoTab(){
+  const el = $('#tab-tacho');
+  if (!S){ el.innerHTML = ''; return; }
+  const st = S.settings || {};
+  const hk = S.hotkeys || {keys:[]};
+  const urls = [['Set Drive','api/tacho/mode/drive'],['Set Other work','api/tacho/mode/work'],['Set Availability','api/tacho/mode/poa'],['Set Break/Rest','api/tacho/mode/rest'],['Dismiss alert','api/alert/dismiss'],['Inform customer','api/reefer/inform'],['Driver card in / out','api/tacho/card?act=toggle'],['Status (JSON)','api/tacho'],['Status (text for a key title)','api/tacho/text']];
+  const hkRows = (hk.keys||[]).map(k => `<tr><td>${k.combo ? k.combo.split('+').map(x=>`<kbd>${esc(x)}</kbd>`).join('+') : '<span class="autotxt">not set</span>'}</td><td>${esc(HK_LABEL[k.action]||k.action)}</td><td>${k.ok ? '<span class="hk-ok">✓ active</span>' : k.combo ? `<span class="${hk.supported?'hk-bad':'autotxt'}" style="font-size:12px">${esc(hk.supported ? (k.error||'not active') : 'works while this window is focused')}</span>` : ''}</td></tr>`).join('');
+  el.innerHTML = `<div class="sheet">
+    <div class="grid2">
+      <div>
+        <h2 class="sec" style="margin-top:0">Tachograph <small>${isSA()?'PC clock':'in-game time'} · click <b>CARD 1</b> to insert your card, <b>1</b> to change activity, ▲▼ for screens, OK to acknowledge</small></h2>
+        <div class="dtco-wrap">
+          <div class="dtco" id="dtco">
+            <i class="screw s1"></i><i class="screw s2"></i><i class="screw s3"></i><i class="screw s4"></i>
+            <div class="dtco-top"><span class="logo2">T&amp;M</span><span>DIGITAL TACHOGRAPH</span><span style="color:#6c7178">e11 · 165/2014</span><span class="led" id="dled"></span></div>
+            <div class="dtco-main">
+              <div class="dtco-lcd" id="dlcd"></div>
+              <div class="dtco-slots">
+                <button class="tk" data-tk="1" title="Driver 1 activity (cycles Other work → Availability → Break/Rest)">1 ${ICONS.work}</button>
+                <div class="slot click" id="slot1" data-act="card-slot" title="Card slot 1 – click to insert or withdraw your driver card"><div class="card out" id="card1"></div></div>
+                <button class="tk" data-tk="2" title="Driver 2 (single-manned – no card)">2</button>
+                <div class="slot" title="Card slot 2 – co-driver"></div>
+                <span class="slot-lab">CARD 1</span><span class="slot-lab" id="card1lab"></span><span class="slot-lab">CARD 2</span><span class="slot-lab">–</span>
+              </div>
+            </div>
+            <div class="dtco-keys">
+              <button class="tk" data-tk="up" title="Previous screen">▲</button><button class="tk" data-tk="ok" title="OK / acknowledge warning">OK</button>
+              <button class="tk" data-tk="down" title="Next screen">▼</button><button class="tk" data-tk="back" title="Back to the standard display">↩</button>
+              <button class="tk" data-act="print-tacho" title="Print the day (24h printout)" style="grid-column:1/3;width:100%">⎙ PRINT</button>
+            </div>
+            <div class="dtco-printer"></div>
+          </div>
+          ${printout ? `<div class="paper" id="paper">${esc(printout)}</div><button class="btn small" data-act="tear" style="margin-top:6px;align-self:flex-end;margin-right:18px">Tear off</button>` : ''}
+        </div>
+        <div class="bigmodes">${MODES.map(([m,n])=>`<button class="mode" data-mode="${m}">${ICONS[m]} ${n}</button>`).join('')}</div>
+        ${isSA() ? `<p class="legalnote">Nothing switches by itself here: choose <b>Drive</b> when you set off and <b>Break/Rest</b> when you stop – on this page, the TACHO bar, your hotkeys or Stream Deck. Only time on <b>Break/Rest</b> counts as a break.${(st.clock_speed||1)>1?` The clock runs <b>${st.clock_speed}×</b> real time (Settings).`:''}</p>` : `<p class="legalnote">Like a real digital tachograph it records <b>Drive</b> by itself while the truck moves. When you stop it switches to <b>${esc({work:'Other work',poa:'Availability',rest:'Break/Rest',keep:'whatever you last chose'}[st.after_drive_mode]||'Other work')}</b> (change in Settings). Only time on <b>Break/Rest</b> counts as a break. Sleeping in the game counts as rest.</p>`}
+      </div>
+      <div>
+        <h2 class="sec" style="margin-top:0">Status</h2>
+        <div id="tstatus"></div>
+      </div>
+    </div>
+    <h2 class="sec">Activity – last 36 hours</h2>
+    <div data-chart="recent"></div>
+    <div class="legend">${MODES.map(([m,n])=>`<span><i style="background:${MODE_COLOR[m]}"></i>${n}</span>`).join('')}</div>
+    <h2 class="sec">Alerts</h2>
+    <p style="margin:0 0 6px">A chime plays <b>${st.alert_lead||30} minutes</b> before you reach 4h30 driving, and again at 4h30. It repeats every 10 seconds (for up to 2 minutes) until you dismiss it. ${st.alert_sound?'PC chime is <b>on</b>.':'PC chime is <b>off</b> (Settings).'}</p>
+    <label class="cb"><input type="checkbox" id="pageSound"${pageSoundOn()?' checked':''}> Also play alerts on this device ${isRemoteDevice?'(tablet/phone – on by default)':'(the plugin already chimes through the PC)'}</label>
+    <div style="display:flex;gap:8px;margin-top:6px"><button class="btn small" data-act="test-chime">Test sound on this device</button></div>
+    <h2 class="sec">Hotkeys &amp; Stream Deck <small>${hk.on?'global hotkeys active':hk.supported?'hotkeys off or unavailable':'global hotkeys are Windows-only'} · <a href="#" data-goto="settings">change them in Settings</a></small></h2>
+    <div class="grid2">
+      <div>
+        <p style="margin:0 0 6px">${hk.supported ? `Global hotkeys work while ${isSA()?'your game':'the game'} is fullscreen – and a Stream Deck <b>Hotkey</b> action can send them:` : 'On this computer the keys work while this window is focused. For a Stream Deck use the web links.'}</p>
+        <table class="form"><tbody>${hkRows}</tbody></table>
+      </div>
+      <div>
+        <p style="margin:0 0 6px">Web links (a plain GET works) – Stream Deck <b>Website</b> action with “GET request in background” ticked:</p>
+        <table class="form"><tbody>${urls.map(([n,u])=>`<tr><td style="white-space:nowrap">${n}</td><td><code class="url">${esc(localUrl(u))}</code></td></tr>`).join('')}</tbody></table>
+        ${revealNet?'':'<p class="legalnote">Port hidden (streamer mode) – tick “Show IP address and port” in Settings to see it.</p>'}
+      </div>
+    </div>
+  </div>`;
+  updateTachoTab();
+}
+function updateTachoTab(){
+  const T = S && S.tacho; if (!T) return;
+  const lcd = $('#dlcd'); if (!lcd) return;
+  const d = dtcoScreen(T);
+  lcd.innerHTML = d.html; lcd.classList.toggle('alert', d.alert);
+  const led = $('#dled'); if (led){ led.className = 'led ' + (d.alert ? 'warn' : 'on'); }
+  const card = $('#card1'), lab = $('#card1lab');
+  const showCard = T.card_in || (cardFlow && cardFlow.kind === 'insert') || (cardFlow && cardFlow.kind === 'withdraw' && cardFlow.step !== 'ready');
+  if (card){ card.classList.toggle('out', !showCard); card.textContent = (S.settings.driver_name || 'DRIVER CARD').toUpperCase().slice(0, 18); }
+  if (lab) lab.textContent = T.card_in ? `inserted · ${T.card_country||''}` : 'empty – click to insert';
+  for (const b of $$('#tab-tacho .bigmodes .mode')) b.classList.toggle('on', b.dataset.mode === T.recorded);
+  const st = $('#tstatus');
+  if (st) st.innerHTML = `<dl class="kv">
+    <dt>Driver card</dt><dd>${T.card_in ? `In slot 1 since ${fmtGT(T.card_in_gt)||'–'} (start ${esc(T.card_country||'')})` : `<b style="color:#b42318">Not inserted</b>${S.settings.card_required?' – driving without it is an infringement':''}`}</dd>
+    <dt>Selected mode</dt><dd>${esc(({drive:'Drive',work:'Other work',poa:'Availability',rest:'Break/Rest'})[T.manual]||'')}${T.moving && T.manual!=='drive'?' (applies when you stop)':''}</dd>
+    <dt>Breaks taken today</dt><dd>${T.breaks_taken}</dd>
+    <dt>Working time today</dt><dd>${fmtDur(T.day_work_min)} <small>(drive + other work)</small></dd>
+    <dt>Breaks today (WTD)</dt><dd>${fmtDur(T.day_break_min + (T.recorded==='rest' && T.rest_stint_min>=15 ? T.rest_stint_min : 0))} ${T.day_work_min>540?'<small>– 45 min needed over 9h</small>':T.day_work_min>360?'<small>– 30 min needed over 6h</small>':''}</dd>
+    <dt>Other work / POA today</dt><dd>${fmtDur(T.day_other_min)} / ${fmtDur(T.day_poa_min)}</dd>
+    <dt>Last week's driving</dt><dd>${fmtDur(T.prev_week_drive_min)} <small>(90h max over two weeks)</small></dd>
+    <dt>Last daily rest ended</dt><dd>${T.last_daily_rest_gt>=0?fmtGT(T.last_daily_rest_gt):'–'}</dd>
+    ${appMode()==='game' ? `<dt>Game fatigue timer</dt><dd>${S.game.rest_stop!=null?fmtDur(S.game.rest_stop)+' to next rest stop':'–'}</dd>` : ''}</dl>`;
+  const ch = $('[data-chart="recent"]'); if (ch) ch.innerHTML = chartSVG(T.segs, Math.max(0, T.now - 36*60), T.now);
+}
+
+// Digital tachograph display (16 x 2 characters, like the real unit)
+const DSYM = {drive:ICONS.drive, work:ICONS.work, poa:ICONS.poa, rest:ICONS.rest};
+function hh(min){ min = Math.max(0, min||0); return `${pad(Math.floor(min/60))}h${pad(min%60)}`; }
+function dtcoScreen(T){
+  const inMode = T.mode_since_gt >= 0 && T.now >= 0 ? T.now - T.mode_since_gt : 0;
+  const clock = fmtGT(T.now).split(' ')[1] || '--:--';
+  const spd = S && S.game ? Math.round(Math.abs(S.game.speed_kph)) : 0;
+  const due = Math.max(0, 270 - T.cont_drive_min);
+  if (cardFlow){
+    const f = cardFlow, name = (S.settings.driver_name || 'DRIVER').toUpperCase().slice(0, 16);
+    if (f.step === 'welcome') return {alert:false, html:`Welcome    ${clock}\n${esc(name)}`};
+    if (f.step === 'last') return {alert:false, html:`Last withdrawal\n${T.card_out_gt >= 0 ? fmtGT(T.card_out_gt) : '--- --:--'}`};
+    if (f.step === 'country') return {alert:false, html:`${f.kind === 'insert' ? 'Start' : 'End'} country\n<span class="blink">▲▼</span> ${esc(f.country).padEnd(4,' ')}    OK`};
+    return {alert:false, html: f.kind === 'insert' ? `Ready to drive\n1${DSYM.work} card ${esc(f.country)}` : `Card ejected\nTake your card`};
+  }
+  if (!T.card_in && S.settings.card_required && T.recorded === 'drive') return {alert:true, html:`<span class="blink">!</span> NO DRIVER CARD\nInsert card 1`};
+  if (T.alert_active){
+    const now = T.alert_level === 'now';
+    return {alert:true, html:`<span class="blink">!</span> 1${DSYM.drive}| ${hh(T.cont_drive_min)}\n${now ? 'BREAK NOW  OK' : 'BREAK IN '+hh(due).replace('h',':')+' OK'}`};
+  }
+  const r = activeReefer();
+  if (r && r.j.rec_happened && !r.j.rec_informed){
+    const tstr = r.j.temp_c > -900 ? r.j.temp_c.toFixed(1) : '--.-';
+    return {alert:true, html:`<span class="blink">!</span> TRL ${tstr}°C SAFE\nCALL CUSTOMER!`};
+  }
+  const screens = [
+    `${clock}  ${String(spd).padStart(3,' ')}km/h\n1${DSYM[T.recorded]||''} ${hh(inMode)}  2${DSYM.poa}`,
+    `1${DSYM.drive} ${hh(T.cont_drive_min)} ‖${hh(T.recorded==='rest'?T.rest_stint_min:0)}\nΣ${DSYM.drive} ${hh(T.daily_drive_min)} /09h00`,
+    `${DSYM.drive}| ${hh(due)} to break\n${T.split_partial ? '‖ 30m still due' : '‖ 45m (15+30)'}`,
+    `Σ${DSYM.drive} wk ${hh(T.week_drive_min)}\nΣΣ 2wk ${hh(T.week_drive_min + T.prev_week_drive_min)}`,
+    `${DSYM.work}Σ ${hh(T.work_since_break_min)} /06h00\n‖Σ today ${hh(T.day_break_min)}`,
+    r ? `TRL ${r.j.temp_c.toFixed(1).padStart(6,' ')}°C\n${(r.j.temp_c > r.j.temp_max || r.j.temp_c < r.j.temp_min) ? '<span class="blink">OUT OF TEMP</span>' : (r.j.rec_happened && !r.j.rec_informed) ? '<span class="blink">SAFE - CALL CUST</span>' : r.j.temp_type.toUpperCase()+' OK'}` : `TRL  --.-°C\nno reefer`,
+  ];
+  tachoScreen = ((tachoScreen % screens.length) + screens.length) % screens.length;
+  return {alert:false, html: screens[tachoScreen]};
+}
+async function tachoKey(k){
+  const T = S && S.tacho; if (!T) return;
+  if (cardFlow){
+    const f = cardFlow;
+    if (f.step === 'country'){
+      const i = Math.max(0, COUNTRIES.indexOf(f.country));
+      if (k === 'up') f.country = COUNTRIES[(i + COUNTRIES.length - 1) % COUNTRIES.length];
+      if (k === 'down') f.country = COUNTRIES[(i + 1) % COUNTRIES.length];
+      if (k === 'ok'){ finishCardFlow(); return; }
+    }
+    if (k === 'back'){ cardFlow = null; toast('Cancelled'); }
+    updateTachoTab(); return;
+  }
+  if (k === 'up'){ tachoScreen--; updateTachoTab(); return; }
+  if (k === 'down'){ tachoScreen++; updateTachoTab(); return; }
+  if (k === 'back'){ tachoScreen = 0; updateTachoTab(); return; }
+  if (k === 'ok'){ if (T.alert_active){ await api('/api/alert/dismiss?src=tacho', {method:'POST'}); pageChime.count = 99; await refresh(); } return; }
+  if (k === '2'){ toast('Single-manned: no co-driver card in slot 2'); return; }
+  if (k === '1'){ const next = {work:'poa', poa:'rest', rest:'work', drive:'work'}[T.manual] || 'work'; setMode(next); }
+}
+// 24h printout of the current game day, in the style of a driver-card daily printout
+function makePrintout(){
+  const T = S && S.tacho; if (!T) return;
+  const day = Math.floor(T.now / 1440), from = day * 1440, to = Math.min(T.now, from + 1440);
+  const sym = {drive:'DRV', work:'WRK', poa:'POA', rest:'RST'};
+  const L = [];
+  const line = '------------------------';
+  const sh = S.shift;
+  L.push(line, ` ${new Date().toLocaleDateString('en-GB')}  ${DAYS[day%7]} (game)`, line, ' 24h  Driver card  DAILY', line);
+  L.push(` Driver: ${(S.settings.driver_name||'—').slice(0,15)}`, ` Card  : TM ${(S.settings.driver_number||'0000000').slice(0,12)}`, ` Card 1: ${T.card_in ? 'in · start '+(T.card_country||'') : 'NOT INSERTED'}`, ` Veh.  : ${((sh && sh.truck_plate) || (S.game.truck.plate) || '—').slice(0,15)}`, line);
+  const tot = {drive:0, work:0, poa:0, rest:0};
+  for (const sg of T.segs){
+    const a = Math.max(sg[0], from), b = Math.min(sg[1], to); if (b <= a) continue;
+    tot[sg[2]] += b - a;
+    L.push(` ${sym[sg[2]]} ${fmtGT(a).split(' ')[1]}  ${hh(b-a)}`);
+  }
+  if (L.length === 10) L.push(' no activity recorded');
+  L.push(line, ` Σ DRV ${hh(tot.drive)}  WRK ${hh(tot.work)}`, ` Σ POA ${hh(tot.poa)}  RST ${hh(tot.rest)}`, line);
+  const inf = ((sh && sh.events) || []).filter(e => e.type === 'infringement' && /561\/2006|165\/2014|Working Time/i.test(e.text) && e.gt >= from && e.gt <= to);
+  L.push(' ! Infringements: ' + inf.length);
+  inf.slice(0, 6).forEach(e => L.push(`  ${fmtGT(e.gt).split(' ')[1]} ${e.text.slice(0, 18)}`));
+  L.push(line, ' Signature:', '', ' ______________________', '');
+  printout = L.join('\n');
+  printoutDay = day;
+  renderTachoTab();
+}
+let printoutDay = 0;
+function printoutName(){ const T = S && S.tacho; const t = T ? fmtGT(T.now).replace(/[: ]/g, '') : ''; return `tacho-printout-${t || 'day'}`; }
+function openPrintoutSave(){
+  openModal('Tear off the printout', `<p>Keep a copy of this printout before you tear it off?</p>
+    <div class="mbody-btns"><button class="btn" data-act="po-txt">💾 Save as .txt</button><button class="btn" data-act="po-pdf">📄 Save as PDF</button></div>
+    <p class="legalnote">You choose where it is saved.</p>`, 'Tear off without saving', () => { printout = ''; renderTachoTab(); }, 'Keep it');
+}
+async function savePrintout(kind){
+  if (!printout) return;
+  const name = printoutName() + (kind === 'pdf' ? '.pdf' : '.txt');
+  const blob = kind === 'pdf' ? new Blob([pdfFromText(printout)], {type:'application/pdf'}) : new Blob([printout.replace(/\n/g, '\r\n')], {type:'text/plain;charset=utf-8'});
+  if (!(await saveBlob(blob, name, kind))) return;
+  $('#modal').hidden = true; printout = ''; renderTachoTab(); toast(`Printout saved as ${name}`);
+}
+async function saveBlob(blob, name, kind){
+  if (window.showSaveFilePicker){
+    try {
+      const h = await window.showSaveFilePicker({suggestedName: name, types: [kind === 'pdf' ? {description:'PDF document', accept:{'application/pdf':['.pdf']}} : {description:'Text file', accept:{'text/plain':['.txt']}}]});
+      const w = await h.createWritable(); await w.write(blob); await w.close(); return true;
+    } catch (e) { if (e && e.name === 'AbortError') return false; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  return true;
+}
+// One-page PDF of a monospaced text, sized like a 57 mm thermal roll (Courier, WinAnsi).
+function pdfFromText(text){
+  const map = {'Σ':'S','‖':'||','—':'-','–':'-','→':'->','✓':'v','✗':'x','·':'\xB7','°':'\xB0'};
+  const lines = text.split('\n').map(l => [...l].map(ch => map[ch] ?? (ch.charCodeAt(0) < 256 ? ch : '?')).join(''));
+  const fs = 8, lh = 9.6, m = 10, w = 164, h = Math.max(140, Math.ceil(lines.length * lh + 2 * m + 4));
+  const pe = t => t.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+  const stream = `BT /F1 ${fs} Tf ${lh} TL ${m} ${h - m - fs} Td\n` + lines.map(l => `(${pe(l)}) Tj T*`).join('\n') + '\nET';
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>',
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`];
+  let out = '%PDF-1.4\n', offs = [];
+  objs.forEach((o, i) => { offs.push(out.length); out += `${i+1} 0 obj\n${o}\nendobj\n`; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') +
+         `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  const bytes = new Uint8Array(out.length); for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 255;
+  return bytes;
+}
+// ---- driver card (slot 1)
+function startCardFlow(kind){
+  if (!S || !S.tacho || isOff()) return;
+  if (kind === 'insert' && !(S.settings.driver_name || '').trim()){ askDriverDetails(() => startCardFlow('insert')); return; }
+  const f = {kind, step: kind === 'insert' ? 'welcome' : 'country', country: S.tacho.card_country || 'UK'};
+  cardFlow = f;
+  if (!$('#tab-tacho').classList.contains('active')) setTab('tacho'); else updateTachoTab();
+  if (kind === 'insert'){
+    setTimeout(() => { if (cardFlow === f && f.step === 'welcome'){ f.step = 'last'; updateTachoTab(); } }, 1300);
+    setTimeout(() => { if (cardFlow === f && f.step === 'last'){ f.step = 'country'; updateTachoTab(); } }, 2600);
+  }
+}
+async function finishCardFlow(){
+  const f = cardFlow; if (!f) return;
+  const r = await api(`/api/tacho/card?act=${f.kind}&country=${encodeURIComponent(f.country)}&src=tacho`, {method:'POST'});
+  if (!r.ok){ toast(r.error || 'The card could not be ' + (f.kind === 'insert' ? 'inserted' : 'withdrawn')); cardFlow = null; updateTachoTab(); return; }
+  f.step = 'ready'; await refresh(); updateTachoTab(); renderBanners(); renderTachoBar();
+  toast(f.kind === 'insert' ? `Driver card inserted – start country ${f.country}` : `Driver card withdrawn – end country ${f.country}`);
+  setTimeout(() => { if (cardFlow === f){ cardFlow = null; updateTachoTab(); } }, 1800);
+}
+function askDriverDetails(then){
+  openModal('Your driver card', `<p>Whose card is it? This goes on the sheets and printouts (you can change it in Settings).</p>
+    <div class="mform"><label for="dcName">Driver name</label><input id="dcName" placeholder="e.g. J. Haddon"><label for="dcNum">Card / handscan number</label><input id="dcNum" placeholder="optional"></div>`,
+    'Insert card', async () => {
+      const name = ($('#dcName').value || '').trim(); if (!name){ toast('Enter your name to insert the card'); return; }
+      const r = await api('/api/settings', {method:'POST', body:`driver_name=${name.replace(/[\r\n]/g,' ')}\ndriver_number=${($('#dcNum').value||'').replace(/[\r\n]/g,' ')}`});
+      if (r.ok){ S.settings = r.settings; then(); }
+    }, 'Cancel');
+  setTimeout(() => { const el = $('#dcName'), ae = document.activeElement; if (el && !(ae && ae.closest && ae.closest('#modal') && ae.tagName !== 'BUTTON')) el.focus(); }, 50);
+}
+
+function activeReefer(){
+  const s = S && S.shift; if (!s) return null;
+  for (let i = s.jobs.length-1; i >= 0; i--){ const j = s.jobs[i]; if ((j.temp_type==='chilled'||j.temp_type==='frozen') && j.status==='active') return {j, i}; }
+  return null;
+}
+function reeferReadout(){
+  const r = activeReefer(); if (!r || r.j.temp_c <= -900) return '';
+  const j = r.j, out = j.temp_c > j.temp_max || j.temp_c < j.temp_min;
+  const recCall = j.rec_happened && !j.rec_informed ? ' <button class="tb-tempcall" data-act="inform-rec" title="High priority: contact customer to confirm safe temperature restored">SAFE TEMP · CALL CUST</button>' : '';
+  return `<span>TRL <b class="${out?'x':''}">${j.temp_c.toFixed(1)}°C</b>${out?' <b class="x">OUT</b>':''}${recCall}</span>`;
+}
+function renderTachoBar(){
+  const bar = $('#tachobar');
+  if (!S || !S.tacho || view.mode === 'archive' || isOff()){ bar.hidden = true; return; }
+  if (!bar.dataset.built){
+    bar.innerHTML = `<span class="tb-label">TACHO</span>
+      <div class="modes">${MODES.map(([m,n])=>`<button class="mode" data-mode="${m}" title="${n}">${ICONS[m]}<span>${n}</span></button>`).join('')}</div>
+      <div class="tb-lcd" id="tblcd"></div>
+      <div class="tb-alert" id="tbalert"><span id="tbalerttxt"></span><button data-act="dismiss-alert">Dismiss</button></div>
+      <div class="tb-sound" id="tbsound"></div>`;
+    bar.dataset.built = '1';
+  }
+  bar.hidden = false;
+  const T = S.tacho;
+  for (const b of $$('#tachobar .mode')){
+    const on = b.dataset.mode === T.recorded;
+    b.classList.toggle('on', on);
+    const autoTag = b.querySelector('.auto');
+    if (on && T.moving && !autoTag) b.insertAdjacentHTML('beforeend', '<span class="auto">AUTO</span>');
+    if ((!on || !T.moving) && autoTag) autoTag.remove();
+  }
+  const cls = (v, w, x) => v > x ? 'x' : v > w ? 'w' : '';
+  const inMode = T.mode_since_gt >= 0 && T.now >= 0 ? T.now - T.mode_since_gt : 0;
+  $('#tblcd').innerHTML = `<span>${({drive:'DRIVE',work:'WORK',poa:'POA',rest:'REST'})[T.recorded]||''} <b>${fmtHM(inMode)}</b></span>
+    <span>DRV <b class="${cls(T.cont_drive_min,240,270)}">${fmtHM(T.cont_drive_min)}</b>/4:30</span>
+    <span>BREAK IN <b class="${cls(270-Math.max(0,270-T.cont_drive_min),240,270)}">${fmtHM(Math.max(0,270-T.cont_drive_min))}</b></span>
+    <span>DAY <b class="${cls(T.daily_drive_min,540,600)}">${fmtHM(T.daily_drive_min)}</b>/9:00</span>
+    <span>WORK <b class="${cls(T.work_since_break_min,330,360)}">${fmtHM(T.work_since_break_min)}</b>/6:00</span>
+    ${T.recorded==='rest'?`<span>REST <b>${fmtHM(T.rest_stint_min)}</b></span>`:''}${reeferReadout()}${!T.card_in && S.settings.card_required && !isOff() ? '<button class="tb-nocard" data-act="card-insert" title="Insert your driver card">NO CARD</button>' : ''}`;
+  const al = $('#tbalert');
+  al.classList.toggle('show', !!T.alert_active);
+  al.classList.toggle('now', T.alert_level === 'now');
+  $('#tbalerttxt').textContent = '⏰ ' + (T.alert_text || '');
+  $('#tbsound').innerHTML = (pageSoundOn() && !audioCtx) ? '<button data-act="unlock-sound">🔈 Click to enable sound here</button>' : '';
+}
+
+// --------------------------------------------------------------- run sheet
+function renderRun(c){
+  const s = c.shift, f = c.form, jobs = s.jobs;
+  const declLocked = f.decl_signed || c.ro;
+  const trailerOf = i => (f.trailers.find(t => t.job === String(i))) || null;
+  const reeferRun = i => { const j = jobs[i]; return j.temp_type === 'chilled' || j.temp_type === 'frozen' || isReefer({body:j.trailer_body, name:j.trailer_name, trailer_id:j.trailer_id}) || isReefer(trailerOf(i)); };
+  const noRuns = `<tr><td colspan="20" class="autotxt">${c.sa ? 'No runs yet – press “+ Add run”.' : 'No runs yet – accept a job in the game.'}</td></tr>`;
+  const statusTxt = j => ({active:'In progress', delivered:'Delivered', cancelled:'Cancelled', ended:'Ended'})[j.status] || j.status;
+  const runInfo = jobs.map((j,i)=>`<tr><td style="width:56px">${inp(c,`runs.${i}.run_no`,{ph:String(i+1)})}</td><td>${inp(c,`runs.${i}.trailer_no`,{auto:`j.trailer_plate.${i}`})}</td><td>${inp(c,`runs.${i}.trailer_name`,{auto:`j.trailer_name.${i}`})}</td>
+      <td style="width:76px">${reeferRun(i)?inp(c,`runs.${i}.load_temp`,{ph:'°C'}):'<span class="autotxt">N/A</span>'}</td><td>${inp(c,`runs.${i}.load_time`,{auto:`j.loaded.${i}`})}</td>
+      <td>${inp(c,`runs.${i}.start_mileage`,{auto:`j.start_odo.${i}`})}</td><td>${inp(c,`runs.${i}.end_mileage`,{auto:`j.end_odo.${i}`})}</td><td>${inp(c,`runs.${i}.total`,{auto:`j.total.${i}`})}</td>
+      <td style="min-width:180px">${inp(c,`runs.${i}.diversions`,{auto:`j.diversions.${i}`})}</td></tr>`).join('') || noRuns;
+  const saLive = c.sa && view.mode === 'live' && !c.ro;
+  const jf = (i, field, v, o={}) => `<input class="f" data-jf="${i}.${field}" data-jt="${o.t||'text'}" value="${esc(v ?? '')}" placeholder="${esc(o.ph||'')}"${o.w?` style="width:${o.w}"`:''}>`;
+  const saActions = (j,i) => j.status !== 'active' ? '' : `<div class="runact noprint">${j.departed_gt < 0 ? `<button class="btn small go" data-act="sa-depart" data-run="${i+1}">▶ Depart</button>` : `<button class="btn small go" data-act="sa-deliver" data-run="${i+1}">✓ Delivered</button>`}<button class="btn small" data-act="sa-cancel" data-run="${i+1}">✕ Cancel</button></div>`;
+  const saRows = jobs.map((j,i)=>`<tr><th>Run ${i+1}</th><td>${jf(i,'src_company',j.src_company,{ph:'Company, town'})}</td><td>${jf(i,'dst_company',j.dst_company,{ph:'Company, town'})}</td>
+      <td>${jf(i,'cargo',j.cargo,{ph:'Cargo'})}<div style="display:flex;gap:4px;margin-top:3px">${jf(i,'cargo_mass',j.cargo_mass?(j.cargo_mass/1000):'',{t:'t',ph:'tonnes',w:'70px'})}<span class="autotxt" style="align-self:center">t</span></div></td>
+      <td>${jf(i,'planned_km',j.planned_km||'',{t:'num',ph:'km',w:'70px'})}</td><td>${jf(i,'delivery_deadline_gt',fmtGT(j.delivery_deadline_gt),{t:'gt',ph:'e.g. Thu 18:00',w:'110px'})}</td>
+      <td>${jf(i,'income',j.income||'',{t:'num',ph:cur(),w:'80px'})}</td><td>${esc(statusTxt(j))}${j.late?` <span class="chip hi">${fmtDur(j.late_min)} late</span>`:''}${j.moved_before_check?' <span class="chip hi">moved before check</span>':''}${saActions(j,i)}</td></tr>`).join('') || noRuns;
+  const jobRows = saLive ? saRows : jobs.map((j,i)=>`<tr><th>Run ${i+1}</th><td>${esc(j.src_company||'')}${j.src_city?', '+esc(j.src_city):''}</td><td>${esc(j.dst_company||'')}${j.dst_city?', '+esc(j.dst_city):''}</td>
+      <td>${esc(j.cargo||'–')}${j.cargo_mass?` · ${(j.cargo_mass/1000).toFixed(1)} t`:''}${j.special_job?' · special':''}</td><td class="autotxt">${j.planned_km?dist(j.planned_km,0):''}</td><td class="autotxt">${fmtGT(j.delivery_deadline_gt)}</td>
+      <td class="autotxt">${j.income?cur()+Number(j.income).toLocaleString('en-GB'):''}</td><td>${esc(statusTxt(j))}${j.moved_before_check?' <span class="chip hi">moved before check</span>':''}</td></tr>`).join('') || noRuns;
+  const timeRows = jobs.map((j,i)=>`<tr><th>Run ${i+1}</th>${TIMES.map(([k,lab,auto]) => `<td>${inp(c,`runs.${i}.times.${k}`,{auto: auto ? `j.${auto}.${i}` : null})}${(c.ro||c.edit)?'':`<button class="now noprint" data-now="runs.${i}.times.${k}">Now</button>`}</td>`).join('')}</tr>`).join('') || noRuns;
+  const loadRows = jobs.map((j,i)=>`<tr><th>Run ${i+1}</th><td>${inp(c,`runs.${i}.units_delivered`,{auto:`j.units.${i}`})}</td><td>${inp(c,`runs.${i}.cages_collected`)}</td><td>${inp(c,`runs.${i}.pallets_collected`)}</td><td>${inp(c,`runs.${i}.restraints`)}</td><td>${inp(c,`runs.${i}.seal_no`)}</td><td style="width:90px">${sel(c,`runs.${i}.seal_ok`,YN)}</td></tr>`).join('') || noRuns;
+  const tauto = {depart:'tdep', arrive:'tarr'};
+  const tempRows = jobs.map((j,i)=> reeferRun(i)
+      ? `<tr><th>Run ${i+1}<br><small style="font-weight:400">${j.temp_type==='frozen'?'Frozen −25 to −14 °C':j.temp_type==='chilled'?'Chilled 1 to 7 °C':''}</small></th>${['depart','arrive','site_depart','back'].map(k=>`<td>${inp(c,`runs.${i}.temps.${k}_1`,{ph:'°C', auto: tauto[k] ? `j.${tauto[k]}.${i}` : null})}</td><td>${inp(c,`runs.${i}.temps.${k}_2`,{ph:'°C'})}</td>`).join('')}<td data-temp="${i}">${tempCell(c, j, i)}</td></tr>`
+      : `<tr><th>Run ${i+1}</th><td colspan="9" class="shade autotxt">N/A – not a temperature-controlled trailer</td></tr>`).join('') || noRuns;
+  const rcptRows = jobs.map((j,i)=>`<tr><th>Run ${i+1}</th><td>${sel(c,`runs.${i}.receipt.temp`,YN)}</td><td>${sel(c,`runs.${i}.receipt.secure`,YN)}</td><td>${sel(c,`runs.${i}.receipt.spill`,YN)}</td><td>${sel(c,`runs.${i}.receipt.defective`,YN)}</td><td>${sel(c,`runs.${i}.receipt.returns`,YN)}</td><td>${sel(c,`runs.${i}.receipt.ret_secure`,YN)}</td><td>${inp(c,`runs.${i}.receipt.damage`,{auto:`j.damage.${i}`})}</td><td>${inp(c,`runs.${i}.receipt.name`,{ph:'Receiver name'})}</td></tr>`).join('') || noRuns;
+  return `
+  <div class="sheet-head"><div class="title-box"><h1>${esc(company(c))} – Run Sheet</h1><div class="legal">Runs · delivery times · drivers' hours declaration</div></div>
+   <table class="form hdr"><tr><th>Driver's name</th><td>${inp(c,'driver_name')}</td><th>Vehicle reg</th><td>${inp(c,'unit_reg',{auto:'plate'})}</td>
+     <th>Date</th><td>${inp(c,'date',{auto:'date'})}</td><th>Start</th><td>${inp(c,'shift_start',{auto:'start'})}</td><th>Finish</th><td>${inp(c,'shift_finish',{auto:'finish'})}</td></tr></table></div>
+
+  <div class="box decl">
+    <h2 class="sec" style="margin-top:0">Driver's declaration</h2>
+    <p>Under the assimilated drivers' hours rules (Regulation (EC) 561/2006 as it applies in Great Britain) you must take breaks while driving and daily and weekly rest. Under the tachograph rules (Regulation (EU) 165/2014) your records must cover all driving, other work, availability, breaks and rest, with no unexplained gaps. Sign to confirm you understand this, and that you had enough rest before this shift and have recorded all duties.</p>
+    <div class="grid2"><div>
+      ${cb(c,'decl.rest','Daily rest taken before this shift (11 h, or 9 h reduced)',{ro:declLocked})}
+      ${cb(c,'decl.weekly','Within the 6 × 24 h limit since my last weekly rest',{ro:declLocked})}
+      ${cb(c,'decl.card','Driver card inserted (or chart in) and start country entered',{ro:declLocked})}
+      ${cb(c,'decl.other','Other work and availability since my last rest entered manually',{ro:declLocked})}
+    </div><div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">
+      ${sig(c,'decl_sig',declLocked)}
+      <div>${f.decl_signed ? `<span class="signed">✓ Signed</span> ${c.ro?'':'<button class="btn small noprint" data-act="unsign-decl">Undo</button>'}` : (c.ro?'<span class="hand">Not signed</span>':'<button class="btn go" data-act="sign-decl">Sign declaration</button>')}</div>
+    </div></div>
+  </div>
+
+  <h2 class="sec">Runs ${saLive?'<button class="btn small primary noprint" data-act="sa-add-run">+ Add run</button>':''}</h2>
+  <div class="scroll"><table class="form"><thead><tr><th></th><th>Collect from</th><th>Deliver to</th><th>Cargo</th><th>Planned</th><th>Deadline</th><th>Income</th><th>Status</th></tr></thead><tbody>${jobRows}</tbody></table></div>
+
+  <h2 class="sec">Run information</h2>
+  <div class="scroll"><table class="form"><thead><tr><th>Run no.</th><th>Trailer number</th><th>Trailer name</th><th>Load temp</th><th>Load time</th><th>Start mileage</th><th>Finish mileage</th><th>Total</th><th>Unplanned diversions</th></tr></thead><tbody>${runInfo}</tbody></table></div>
+
+  <h2 class="sec">Times <small>${c.sa ? 'tachograph clock' : 'in-game clock'} · “Now” stamps the current ${c.sa ? '' : 'game '}time</small></h2>
+  <div class="scroll"><table class="form times"><thead><tr><th></th>${TIMES.map(([k,lab])=>`<th class="c">${lab}</th>`).join('')}</tr></thead><tbody>${timeRows}</tbody></table></div>
+
+  <h2 class="sec">Load, returns &amp; seals</h2>
+  <div class="scroll"><table class="form"><thead><tr><th></th><th>Units delivered</th><th>Cages / dollies collected</th><th>Pallets collected</th><th>Load restraints (bars / straps)</th><th>Departing seal no.</th><th>Seal intact?</th></tr></thead><tbody>${loadRows}</tbody></table></div>
+
+  <h2 class="sec">Temperature checks <small>chilled 1 to 7 °C · frozen −25 to −14 °C · report any out-of-range fault and confirm when back in safe range to the customer straight away</small></h2>
+  <div class="scroll"><table class="form"><thead><tr><th rowspan="2"></th><th class="c" colspan="2">Depart</th><th class="c" colspan="2">Site arrival</th><th class="c" colspan="2">Site depart</th><th class="c" colspan="2">Arrive back</th><th rowspan="2" class="c">Trailer temp (live)</th></tr>
+    <tr>${'<th class="c">Comp 1</th><th class="c">Comp 2</th>'.repeat(4)}</tr></thead><tbody>${tempRows}</tbody></table></div>
+
+  <h2 class="sec">Delivery site – trailer receiving sign-off</h2>
+  <div class="scroll"><table class="form"><thead><tr><th></th><th>Received within temperature?</th><th>Received with load secure?</th><th>Any spillages?</th><th>Defective equipment for return?</th><th>Returns loaded?</th><th>Returning load secure?</th><th>Cargo damage</th><th>Receiver</th></tr></thead><tbody>${rcptRows}</tbody></table></div>
+
+  ${hoursBlock(c)}
+
+  <h2 class="sec">Run log <small>${c.sa ? 'recorded by ETS2 Tacho and More' : 'recorded automatically by the plugin'}</small> ${saLive?'<button class="btn small noprint" data-act="sa-fine">+ Log a fine</button>':''}</h2>
+  <div data-events>${eventsTable(s)}</div>
+  <div class="mt">${txt(c,'notes',{ph:'Driver notes for the transport office…',rows:2})}</div>`;
+}
+
+function tempCell(c, j, i){
+  if (j.temp_type !== 'chilled' && j.temp_type !== 'frozen') return '<span class="autotxt">–</span>';
+  const t = j.temp_c > -900 ? j.temp_c : null;
+  const out = t != null && (t > j.temp_max || t < j.temp_min);
+  let html = t != null && (j.status === 'active' || c.edit || view.mode === 'archive') ? `<span class="tempval${out?' out':''}">${t.toFixed(1)} °C${out?' OUT OF TEMP':''}</span>` : '';
+  if (j.exc_happened){
+    if (j.exc_informed) html += `<div class="signed" style="margin-top:3px">✓ Customer informed ${esc(fmtGT(j.exc_informed_gt))}</div>`;
+    else if (!c.ro && !c.edit) html += `<div style="margin-top:3px"><button class="btn small danger" data-act="inform">📞 Inform customer</button></div>`;
+    if (j.exc_infringed) html += `<div class="chip hi" style="margin-top:3px">CRITICAL – not reported in time</div>`;
+  }
+  if (j.rec_happened){
+    if (j.rec_informed) html += `<div class="signed" style="margin-top:3px">✓ Safe temp confirmed ${esc(fmtGT(j.rec_informed_gt))}</div>`;
+    else if (!c.ro && !c.edit) html += `<div style="margin-top:3px"><button class="btn small go" data-act="inform-rec">📞 Confirm safe temp</button></div>`;
+    if (j.rec_infringed) html += `<div class="chip hi" style="margin-top:3px">CRITICAL – safe temp not confirmed</div>`;
+  }
+  return html || '<span class="autotxt">–</span>';
+}
+
+function eventsTable(s){
+  const ev = s.events || [];
+  if (!ev.length) return '<p class="autotxt">No events yet.</p>';
+  return `<table class="form"><thead><tr><th style="width:90px">Game time</th><th style="width:150px">Real time</th><th style="width:110px">Type</th><th>Event</th></tr></thead><tbody>${
+    ev.map(e=>`<tr><td class="autotxt">${fmtGT(e.gt)}</td><td class="autotxt">${esc(e.real)}</td><td><span class="ev-type ${esc(e.type)}">${esc(e.type)}</span></td><td>${esc(e.text)}</td></tr>`).join('')}</tbody></table>`;
+}
+
+// ------------------------------------------------------- post-trip & file
+function renderPost(c){
+  const s = c.shift, f = c.form;
+  const lock = f.post_signed || c.ro;
+  let vDone = 0, vTotal = 0;
+  for (const it of visibleChecks(c)) if (it.cols.includes('v')) { vTotal++; if ((f.checks[it.id]||{}).vpost) vDone++; }
+  const delivered = s.jobs.filter(j => j.status === 'delivered').length;
+  const dropRows = f.trailers.map((t,i) => {
+    let done = 0, total = 0;
+    for (const it of visibleChecks(c)) if (it.cols.includes('t')) { total++; if ((f.checks[it.id]||{})[`t${i}post`]) done++; }
+    return `<tr><th>T${i+1}</th><td class="autotxt">${esc(tPlate(s,t)||'–')}</td><td>${done} of ${total}</td><td>${t.post_signed?`<span class="signed">✓ ${esc(t.post_signed_at||'signed')}</span>`:(c.ro?'<span class="hand">Not signed</span>':`<button class="btn small noprint" data-act="sign-tpost" data-ti="${i}">Sign T${i+1} drop check</button>`)}</td></tr>`;
+  }).join('') || '<tr><td colspan="4" class="autotxt">No trailers on this shift.</td></tr>';
+  return `
+  <div class="sheet-head"><div class="title-box"><h1>${esc(company(c))} – Post-Trip &amp; Sign-off</h1><div class="legal">Trailer drop checks · end of shift · filing</div></div>
+   <table class="form hdr"><tr><th>Runs</th><td class="autotxt">${s.jobs.length} (${delivered} delivered)</td><th>End mileage</th><td>${inp(c,'end_mileage',{auto:'end_odo'})}</td><th>Distance</th><td>${inp(c,'total_dist',{auto:'total'})}</td><th>Revenue</th><td class="autotxt">${s.revenue_total?cur()+Number(s.revenue_total).toLocaleString('en-GB'):'–'}</td></tr>
+    <tr><th>Truck post-use</th><td class="autotxt">${vDone} of ${vTotal}</td><th>Fines</th><td class="autotxt">${s.fines_count?`${s.fines_count} (${cur()}${s.fines_total})`:'None'}</td><th>Driving</th><td class="autotxt">${fmtDur(s.drive_min)}</td><th>Working</th><td class="autotxt">${fmtDur(s.drive_min + s.work_min)}</td></tr></table></div>
+
+  <h2 class="sec">Trailer drop checks <small>do these when you leave a trailer – the Post T columns on the check sheet</small>${c.ro?'':'<button class="btn small noprint" data-goto="check">Go to check sheet</button>'}</h2>
+  <table class="form"><thead><tr><th></th><th>Trailer</th><th>Post column</th><th>Drop check</th></tr></thead><tbody>${dropRows}</tbody></table>
+
+  <div class="grid2 mt">
+    <div class="box">
+      <h2 class="sec" style="margin-top:0">End of shift – truck</h2>
+      <p style="margin:0 0 6px">Post V1 column on the check sheet: <b>${vDone} of ${vTotal}</b> completed.</p>
+      ${cb(c,'post.cables','Cables and air lines stowed away',{ro:lock})}
+      ${cb(c,'post.clean','Cab clean and left in good condition at end of shift',{ro:lock})}
+      ${cb(c,'post.secured','Vehicle secured – parking brake on, keys returned',{ro:lock})}
+      ${cb(c,'post.isolated','Lights off / isolator off where fitted',{ro:lock})}
+      <table class="form mt"><tr><th>Initials</th><td>${inp(c,'post.initials',{ro:lock})}</td><th>Trailer(s) washed?</th><td>${sel(c,'post.washed',[['',''],['Yes','Yes'],['No','No']],{ro:lock})}</td></tr></table>
+    </div>
+    <div class="box">
+      <h2 class="sec" style="margin-top:0">Tachograph – end of duty</h2>
+      ${cb(c,'tacho_end.end_country','Country symbol entered at the end of the working day',{ro:lock})}
+      ${cb(c,'tacho_end.manual','Manual entries made for any other work / periods of availability',{ro:lock})}
+      ${cb(c,'tacho_end.card_out','Driver card withdrawn (or chart removed) at the end of duty',{ro:lock})}
+      ${cb(c,'tacho_end.printout','Printout taken and annotated if needed (fault, ferry/train, infringement)',{ro:lock})}
+      <table class="form mt"><tr><th>Diesel refuelled (L)</th><td>${inp(c,'diesel_added',{auto:'diesel_added'})}</td><th>AdBlue refuelled (L)</th><td>${inp(c,'adblue_added',{auto:'adblue_added'})}</td></tr></table>
+    </div>
+  </div>
+
+  ${renderDefects(c,'post')}
+
+  <div class="signoff">
+    <p style="margin:0 0 8px"><b>I confirm that I have carried out the end-of-shift check on my vehicle and trailer(s) and recorded any defects found during or after the journey.</b> <span style="font-size:12px;color:#555">Signs Post V1 and any trailer drop checks not yet signed.</span></p>
+    <div class="row">
+      <div class="fld">Print name${inp(c,'post_name',{ro:lock})}</div>
+      ${sig(c,'post_sig',lock)}
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${f.post_signed ? `<span class="signed">✓ End-of-shift check signed${f.post_signed_at?' · '+esc(f.post_signed_at)+' (game)':''}</span>${c.ro?'':' <button class="btn small noprint" data-act="unsign-post">Withdraw signature</button>'}` : (c.ro?'<span class="hand">Not signed</span>':'<button class="btn go" data-act="sign-post">Sign off end of shift</button>')}</div>
+    </div>
+    <div data-missing="post">${missingHtml(c,'post')}</div>
+  </div>
+
+  <div class="noprint" style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;align-items:center">
+    ${c.ro ? '' : `<button class="btn primary" data-act="finish">Finish shift &amp; file</button><span style="color:#555;font-size:12.5px">Saves the whole shift to History and starts a fresh sheet with your next job.</span>`}
+    <button class="btn" data-act="print" style="margin-left:auto">Print / save as PDF</button>
+  </div>
+
+  <table class="form office"><tr><th rowspan="2" style="width:120px">Office use only</th><th>De-brief sign-off</th><td style="width:20%"></td><th>Print</th><td></td><th>Confirmation of receipt of defect – Ops</th><td style="width:16%"></td></tr>
+    <tr><th>Defect number(s)</th><td></td><th>Fleet</th><td></td><th>Rectified by / date</th><td></td></tr></table>`;
+}
+
+function renderEmpty(){
+  if (isSA()){
+    const html = `<div class="empty">
+      <h2>No shift open</h2>
+      <p>Start a shift with your truck's details, then do your walkaround check. Add each job on the Run Sheet tab as you get it – every cell can be typed in.</p>
+      <div class="mform" style="max-width:520px">
+        <label for="nsPlate">Truck reg</label><input id="nsPlate" placeholder="e.g. RS71 ABC">
+        <label for="nsBrand">Make</label><input id="nsBrand" placeholder="e.g. Scania">
+        <label for="nsModel">Model</label><input id="nsModel" placeholder="e.g. R500">
+        <label for="nsOdo">Start mileage (${units()})</label><input id="nsOdo" type="number" min="0" placeholder="odometer">
+        <label for="nsOwned">Truck</label><select id="nsOwned"><option value="1">My own – one sheet for the whole shift</option><option value="0">Company / pool truck</option></select>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+        <button class="btn primary" data-act="sa-start-shift">Start shift</button>
+        ${lastFiledId?`<button class="btn" data-view="${esc(lastFiledId)}">View / print the shift you just filed</button>`:''}
+        <button class="btn" data-goto="history">History</button>
+      </div></div>`;
+    for (const id of ['check','run','post']) $('#tab-'+id).innerHTML = html;
+    return;
+  }
+  const L = S && S.game;
+  const truck = L ? [L.truck.brand, L.truck.name].filter(Boolean).join(' ') : '';
+  const html = `<div class="empty">
+    <h2>No shift open</h2>
+    <p>Accept a job in the game and a new shift sheet opens with your daily check. Further jobs are added to the same shift until you finish it.</p>
+    ${L ? `<dl class="kv"><dt>Truck</dt><dd>${esc(truck||'–')} ${L.truck.plate?'· '+esc(L.truck.plate):''}</dd><dt>Odometer</dt><dd>${L.odometer>=0?odo(L.odometer)+' '+units():'–'}</dd><dt>Game time</dt><dd>${fmtGT(L.time)||'–'}</dd></dl>`:''}
+    <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
+      ${isOff() ? '<button class="btn primary" data-act="launch-game">▶ Start the game</button>' : '<button class="btn" data-act="newshift">Start a shift now</button>'}
+      ${lastFiledId?`<button class="btn primary" data-view="${esc(lastFiledId)}">View / print the shift you just filed</button>`:''}
+      <button class="btn" data-goto="history">History</button>
+    </div>
+  </div>`;
+  for (const id of ['check','run','post']) $('#tab-'+id).innerHTML = html;
+}
+
+function renderAll(){
+  const c = ctx();
+  if (view.mode === 'edit') renderEditBanner();
+  else $('#archBanner').innerHTML = view.mode === 'archive'
+    ? `<div class="archived-banner banner info noprint"><span class="grow">Viewing filed shift <b>${esc(c.shift.id)}</b> – ${c.shift.jobs.length} run${c.shift.jobs.length===1?'':'s'} (read only)${c.shift.filed?'':' · filed automatically'}${c.shift.edited?' · edited '+esc(c.shift.edited_real||''):''}</span><button class="btn small" data-act="edit-this">✎ Edit</button><button class="btn small" data-act="print">Print / PDF</button><button class="btn small" data-act="back">Back to current sheet</button></div>` : '';
+  $('#modTabBtn').hidden = !(view.mode === 'edit' || (view.mode === 'live' && isSA() && S && S.shift));
+  if (!c.shift || !c.form){ renderEmpty(); lastEventsLen = -1; updateDots(); renderTachoBar(); return; }
+  $('#tab-check').innerHTML = renderCheck(c);
+  $('#tab-run').innerHTML = renderRun(c);
+  $('#tab-post').innerHTML = renderPost(c);
+  lastEventsLen = (c.shift.events||[]).length;
+  initSignatures(c);
+  updateLive();
+  updateDots();
+  renderTachoBar();
+  document.title = `ETS2 Tacho and More – ${c.shift.truck_plate||''} · ${c.shift.jobs.length} run${c.shift.jobs.length===1?'':'s'}`;
+}
+
+// ============================================================ live updates
+function renderTop(){
+  const L = S && S.game;
+  $('#coName').textContent = (form && form.company_name) || (S && S.settings.company_name) || 'ETS2 Tacho and More';
+  if (!connected){ $('#live').innerHTML = `<span class="pill bad">${isSA() ? 'ETS2 Tacho and More isn\'t reachable – is it still running?' : isOff() ? 'Launcher closed – reopen it or start the game' : 'Plugin not reachable – is the game running?'}</span>`; return; }
+  const s = S.shift;
+  let st = '<span class="pill">No shift</span>';
+  if (s){
+    const j = s.jobs[s.jobs.length-1];
+    st = !s.truck_signed ? '<span class="pill warn">Check due</span>' : `<span class="pill ok">Shift open · ${s.jobs.length} run${s.jobs.length===1?'':'s'}</span>`;
+    if (j && j.status === 'delivered') st += '<span class="pill">Run delivered</span>';
+  }
+  if (isOff()){ $('#live').innerHTML = `<span class="pill warn">Game not running · read-only</span>`; return; }
+  if (isSA()){ $('#live').innerHTML = `${st}<span class="pill">🕒 <b>${fmtGT(L.time)||'–'}</b>${(S.settings.clock_speed||1)>1?` ×${S.settings.clock_speed}`:''}</span><span class="pill">Standalone</span>`; return; }
+  $('#live').innerHTML = `${st}<span class="pill">${L.paused?'Paused':'Running'}</span><span class="pill">🕒 <b>${fmtGT(L.time)||'–'}</b></span>
+    <span class="pill">${Math.round(Math.abs(L.speed_kph)*(units()==='mi'?0.621371:1))} ${units()==='mi'?'mph':'km/h'}</span><span class="pill">${L.odometer>=0?odo(L.odometer)+' '+units():'–'}</span>`;
+}
+
+function updateDots(){
+  const c = ctx();
+  const set = (id, st) => { const d = $('#dot-'+id); if (d) d.className = 'dot' + (st ? ' '+st : ''); };
+  if (!c.shift || !c.form){ set('check'); set('run'); set('post'); return; }
+  const trailersOk = c.form.trailers.every(t => t.pre_signed);
+  set('check', c.form.pre_signed && trailersOk ? 'done' : 'todo');
+  set('run', c.form.decl_signed ? 'done' : 'todo');
+  set('post', c.form.post_signed ? 'done' : '');
+}
+
+function updateLive(){
+  const c = ctx(); const s = c.shift; if (!s || !c.form) return;
+  for (const el of $$('input.is-auto')) if (document.activeElement !== el) el.value = autoVal(el.dataset.auto, c);
+  const set = (k, v) => { for (const el of $$(`[data-live="${k}"]`)) el.textContent = v; };
+  const t = tachoView(c) || {};
+  set('cont', fmtDur(t.cont_drive_min)); set('daily', fmtDur(t.daily_drive_min)); set('wsb', fmtDur(t.work_since_break_min));
+  set('s_drive', fmtDur(s.drive_min)); set('s_work', fmtDur(s.work_min)); set('s_poa', fmtDur(s.poa_min)); set('s_rest', fmtDur(s.rest_min));
+  c.form.trailers.forEach((tr,i) => { const m = (parseFloat(tr.height_ft)||0)*12 + (parseFloat(tr.height_in)||0); set('th'+i, m ? `= ${(m*0.0254).toFixed(2)} m` : ''); });
+  if (c.live){
+    const L = c.live;
+    set('fuel_pct', L.fuel_capacity>0&&L.fuel>=0 ? Math.round(100*L.fuel/L.fuel_capacity) : '–');
+    set('ad_pct', L.adblue_capacity>0&&L.adblue>=0 ? Math.round(100*L.adblue/L.adblue_capacity) : '–');
+  }
+  const bar = (k, val, lim, warn) => { for (const el of $$(`[data-livebar="${k}"]`)){ el.style.width = Math.min(100, 100*(val||0)/lim)+'%'; el.className = val>lim ? 'bad' : val>warn ? 'warn' : ''; } };
+  bar('cont', t.cont_drive_min, 270, 240); bar('daily', t.daily_drive_min, 540, 480); bar('wsb', t.work_since_break_min, 360, 330);
+  if (c.tacho){ const ch = $('[data-chart="shift"]'); if (ch) ch.innerHTML = chartSVG(c.tacho.segs, s.start_gt, c.tacho.now); }
+  for (const el of $$('[data-temp]')){ const j = s.jobs[+el.dataset.temp]; if (j && !el.contains(document.activeElement)) el.innerHTML = tempCell(c, j, +el.dataset.temp); }
+  if ((s.events||[]).length !== lastEventsLen){
+    lastEventsLen = (s.events||[]).length;
+    for (const el of $$('[data-events]')) el.innerHTML = eventsTable(s);
+  }
+}
+
+function renderBanners(){
+  const c = ctx(); const s = c.shift; const out = [];
+  if (isOff() && view.mode === 'live') out.push(`<div class="banner warn">🚚 <span class="grow"><b>${esc((S.game && S.game.name) || 'The game')} isn't running.</b> You're looking at your sheets read-only – History, editing filed sheets and the Driver Score all work. Start the game and this page switches to the live sheet by itself.</span><button class="btn small primary" data-act="launch-game">▶ Start the game</button></div>`);
+  if (view.mode === 'live' && s && !isOff() && S.tacho && !S.tacho.card_in && S.settings.card_required)
+    out.push(`<div class="banner warn">💳 <span class="grow">Your driver card isn't in the tachograph. Insert it before you drive – driving without it is an infringement.</span><button class="btn small primary" data-act="card-insert">Insert card</button></div>`);
+  if (view.mode === 'live' && s && c.form){
+    const f = c.form;
+    // High-priority food-safety temperature banners come first
+    s.jobs.forEach((j,i) => {
+      if (j.rec_happened && !j.rec_informed){
+        const left = j.rec_deadline_gt - nowGT();
+        out.push(`<div class="banner priority">❄ <span class="grow"><span class="hp-tag">HIGH PRIORITY · FOOD SAFETY</span><b>Run ${i+1}: trailer temperature BACK IN SAFE RANGE – ${j.temp_c>-900?j.temp_c.toFixed(1)+' °C':''}</b> (${j.temp_type} ${j.temp_min} to ${j.temp_max} °C). ${j.rec_infringed?'Not confirmed in time – CRITICAL food-safety infringement logged.':`Contact the customer within <b>${Math.max(0,left)} game minutes</b> to confirm safe temperature is restored.`}</span><button class="btn small go" data-act="inform-rec">📞 Confirm safe temp to customer</button></div>`);
+      }
+      if (j.exc_happened && !j.exc_informed){
+        const left = j.exc_deadline_gt - nowGT();
+        out.push(`<div class="banner bad">❄ <span class="grow"><b>Run ${i+1}: trailer temperature ${j.exc_active?'OUT OF RANGE':'was out of range'} – ${j.temp_c>-900?j.temp_c.toFixed(1)+' °C':''}</b> (${j.temp_type} ${j.temp_min} to ${j.temp_max} °C). ${j.exc_infringed?'Not reported in time – CRITICAL infringement logged.':`Inform the customer within ${Math.max(0,left)} game minutes.`}</span><button class="btn small danger" data-act="inform">📞 Inform customer</button></div>`);
+      }
+    });
+    const dang = Object.entries(f.defects||{}).filter(([k,d]) => d.assess==='dangerous' && ((f.checks[k.split('|')[0]]||{})[k.split('|')[1]]==='def'));
+    if (dang.length) out.push(`<div class="banner bad">⛔ <span class="grow">Dangerous defect recorded – under DVSA rules the vehicle must not be used until it is repaired.</span></div>`);
+    const j = s.jobs[s.jobs.length-1];
+    if (j && j.moved_before_check) out.push(`<div class="banner bad">⚠ <span class="grow">Run ${s.jobs.length} moved off before the ${s.truck_signed?'trailer':'walkaround'} check was signed off. This is recorded on the sheet.</span></div>`);
+    else if (!s.truck_signed) out.push(`<div class="banner warn">📝 <span class="grow">Complete and sign the shift start walkaround check before you move off.</span><button class="btn small" data-goto="check">Open check sheet</button></div>`);
+    // coupled trailer not on the sheet
+    const gp = S.game.trailer && S.game.trailer.plate;
+    if (S.game.trailer_connected && gp && !f.trailers.some(t => normPlate(tPlate(s,t)) === normPlate(gp)))
+      out.push(`<div class="banner warn">🚛 <span class="grow">Trailer <b>${esc(gp)}</b> is coupled but isn't on your check sheet.</span><button class="btn small primary" data-act="add-trailer">+ Add trailer column</button></div>`);
+    else if (s.truck_signed && f.trailers.some(t => !t.pre_signed))
+      out.push(`<div class="banner warn">📝 <span class="grow">A trailer on your sheet still needs its pre-use check before you pull it.</span><button class="btn small" data-goto="check">Check sheet</button></div>`);
+    const infr = (s.events||[]).filter(e=>e.type==='infringement' && /561\/2006|165\/2014|Working Time/i.test(e.text)).length;
+    if (infr) out.push(`<div class="banner warn">⏱ <span class="grow">${infr} drivers' hours / working time infringement${infr>1?'s':''} logged this shift – see the run log.</span><button class="btn small" data-goto="run">Run sheet</button></div>`);
+    if (s.daily_rest_seen && !f.post_signed) out.push(`<div class="banner info">🌙 <span class="grow">A daily rest has been taken since this shift started. ${s.owned===false?'A new job will start a new sheet.':'Your own truck: the sheet stays open – finish the shift when you are ready.'}</span><button class="btn small" data-goto="post">Post-trip</button></div>`);
+  }
+  $('#banners').innerHTML = out.join('');
+}
+
+// ============================================================ signatures
+function initSignatures(c){
+  for (const cv of $$('canvas.sig')){
+    const key = cv.dataset.sig; const g = cv.getContext('2d');
+    g.lineWidth = 3.2; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#1c3a8c';
+    const data = c.form[key];
+    if (data){ const im = new Image(); im.onload = () => g.drawImage(im, 0, 0, cv.width, cv.height); im.src = data; }
+    if (cv.classList.contains('locked')) continue;
+    let drawing = false, last = null, drew = false;
+    const pos = e => { const b = cv.getBoundingClientRect(); return [(e.clientX-b.left)*cv.width/b.width, (e.clientY-b.top)*cv.height/b.height]; };
+    cv.addEventListener('pointerdown', e => { drawing = true; drawingSig = true; drew = false; last = pos(e); cv.setPointerCapture(e.pointerId); e.preventDefault(); });
+    cv.addEventListener('pointermove', e => { if (!drawing) return; const p = pos(e); g.beginPath(); g.moveTo(...last); g.lineTo(...p); g.stroke(); last = p; drew = true; });
+    const end = () => { if (!drawing) return; drawing = false; drawingSig = false; if (drew){ form[key] = cv.toDataURL('image/png'); updateMissing(); scheduleSave(); } setTimeout(flushRerender, 50); };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  }
+}
+
+// ================================================================ sound
+function pageSoundOn(){ let v = null; try { v = localStorage.getItem('rs_page_sound'); } catch {} return v === null ? isRemoteDevice : v === '1'; }
+function unlockAudio(){
+  if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
+  try { audioCtx = new (window.AudioContext||window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); } catch { audioCtx = null; }
+}
+function chime(){
+  if (!audioCtx) return;
+  const t0 = audioCtx.currentTime;
+  [[880,0],[659.25,0.38],[880,1.1],[659.25,1.48]].forEach(([f,dt]) => {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.frequency.value = f; o.connect(g); g.connect(audioCtx.destination);
+    g.gain.setValueAtTime(0.0001, t0+dt); g.gain.exponentialRampToValueAtTime(0.18, t0+dt+0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0+dt+0.45);
+    o.start(t0+dt); o.stop(t0+dt+0.5);
+  });
+}
+function pageAlertTick(){
+  const T = S && S.tacho; if (!T || !pageSoundOn() || !audioCtx) return;
+  let on = !!T.alert_active, id = T.alert_id || 0;
+  if (S.shift && S.shift.jobs){
+    for (const j of S.shift.jobs){
+      if (j.exc_happened && !j.exc_informed && (j.exc_active || (!j.exc_infringed && j.status === 'active'))){ on = true; id = id * 1000 + (j.exc_id || 1); }
+      if (j.rec_happened && !j.rec_informed && j.status === 'active'){ on = true; id = id * 1000 + (j.rec_id || 1); }
+    }
+  }
+  if (!on) return;
+  const now = Date.now();
+  if (id !== pageChime.id){ pageChime = {id, count:0, next:now}; }
+  if (now >= pageChime.next && pageChime.count < 12){ chime(); pageChime.count++; pageChime.next = now + 10000; }
+}
+document.addEventListener('pointerdown', unlockAudio, {capture:true});
+document.addEventListener('keydown', unlockAudio, {capture:true});
+
+// ================================================================ saving
+function scheduleSave(immediate){
+  if (view.mode === 'edit'){ editDirty = true; renderEditBanner(); return; }
+  if (view.mode !== 'live' || !shiftId) return;
+  dirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, immediate ? 50 : 700);
+}
+async function saveNow(){
+  clearTimeout(saveTimer);
+  if (!shiftId || !form) return true;
+  if (saving){ saveTimer = setTimeout(saveNow, 300); return false; }
+  saving = true;
+  const q = new URLSearchParams({id: shiftId, sig: computeSig(form, S && S.shift)});
+  const body = JSON.stringify(form);
+  try {
+    const res = await api('/api/form?' + q, {method:'POST', headers:{'Content-Type':'application/json'}, body});
+    if (res.ok){ formRev = res.form_rev; if (JSON.stringify(form) === body) dirty = false; return true; }
+    if (res.httpStatus === 409){ toast('This sheet was replaced – reloading.'); shiftId = null; }
+    else { toast('Could not save – retrying…'); saveTimer = setTimeout(saveNow, 2000); }
+  } catch { saveTimer = setTimeout(saveNow, 2000); }
+  finally { saving = false; }
+  return false;
+}
+
+// ============================================================== actions
+function cycle(v){ return v==='' ? 'ok' : v==='ok' ? 'def' : v==='def' ? 'na' : ''; }
+function setCell(id, col, v){
+  form.checks[id][col] = v;
+  const key = `${id}|${col}`;
+  if (v === 'def'){ if (!form.defects[key]) form.defects[key] = {desc:'', assess:'minor', reported_to: (S&&S.settings.defects_reported_to)||''}; }
+  else delete form.defects[key];
+}
+// Poll-driven re-renders wait while you are signing or typing, so nothing you're doing is lost.
+let drawingSig = false, pendingRerender = false;
+function busy(){ const ae = document.activeElement; return drawingSig || !!(ae && ae.closest && ae.closest('#main') && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)); }
+function pollRerender(){ if (busy()){ pendingRerender = true; return; } rerender(); }
+function flushRerender(){ if (pendingRerender && !busy()){ pendingRerender = false; rerender(); } }
+function rerender(){ const y = window.scrollY; renderAll(); window.scrollTo(0, y); renderBanners(); }
+
+function openModal(title, body, okLabel, onOk, laterLabel='Later', onLater=null){
+  $('#mTitle').textContent = title; $('#mBody').innerHTML = body;
+  $('#mOk').textContent = okLabel; $('#mLater').textContent = laterLabel;
+  $('#modal').hidden = false;
+  $('#mOk').onclick = () => { $('#modal').hidden = true; onOk && onOk(); };
+  $('#mLater').onclick = () => { $('#modal').hidden = true; onLater && onLater(); };
+}
+function beep(){ unlockAudio(); if (audioCtx && pageSoundOn()) chime(); }
+
+function addTrailerFromGame(jobIdx){
+  const s = curShift(); const used = new Set(form.trailers.map(t => normPlate(tPlate(s, t))));
+  let src = null;
+  const gt = view.mode === 'live' ? S.game.trailer : null;
+  if (gt && gt.plate && !used.has(normPlate(gt.plate))) src = {plate:gt.plate, name:[gt.brand,gt.name].filter(Boolean).join(' '), body:gt.body};
+  const j = s.jobs[jobIdx != null ? jobIdx : s.jobs.length-1];
+  if (!src && j && j.trailer_plate && !used.has(normPlate(j.trailer_plate))) src = {plate:j.trailer_plate, name:[j.trailer_brand,j.trailer_name].filter(Boolean).join(' '), body:j.trailer_body};
+  const idx = addTrailerTo(form, s, newTrailer(src?src.plate:'', src?src.name:'', src?src.body:'', jobIdx != null ? jobIdx : (s.jobs.length ? s.jobs.length-1 : null)));
+  scheduleSave(true); rerender(); setTab('check');
+  setTimeout(() => { const el = $(`input[data-f="trailers.${idx}.plate"]`); if (el){ el.scrollIntoView({block:'center'}); if (!src) el.focus(); } }, 50);
+  toast(`Trailer T${idx+1} added – check it and sign its pre-use check`);
+}
+
+function maybePrompt(){
+  const s = S && S.shift; if (!s || view.mode !== 'live' || !form) return;
+  const n = s.jobs.length;
+  s.jobs.forEach((j, i) => {
+    const kNew = `${s.id}:${i}:new`, kDel = `${s.id}:${i}:del`, kRec = `${s.id}:${i}:rec`;
+    if (j.status === 'active' && j.rec_happened && !j.rec_informed && !seen.has(kRec)){
+      markSeen(kRec);
+      beep();
+      const left = Math.max(0, (j.rec_deadline_gt >= 0 ? j.rec_deadline_gt : nowGT()) - nowGT());
+      openModal(`HIGH PRIORITY: Safe temperature restored (Run ${i+1})`,
+        `<p><span class="hp-tag">HIGH PRIORITY · FOOD SAFETY</span></p>
+         <p>Trailer temperature for <b>${esc(j.cargo || 'refrigerated load')}</b> is back inside the safe <b>${esc(j.temp_type)}</b> range (${j.temp_min} to ${j.temp_max} °C) at <b>${j.temp_c > -900 ? j.temp_c.toFixed(1) + ' °C' : 'safe range'}</b>.</p>
+         <p>Contact the customer within <b>${left} game minutes</b> to let them know the load is back at a safe temperature. Missing this logs a <b>CRITICAL</b> food-safety infringement.</p>`,
+        '📞 Confirm safe temp to customer', async () => {
+          const r = await api('/api/reefer/inform?kind=recovery&src=page', {method:'POST'});
+          toast(r.ok ? 'Customer informed – safe temperature restored (logged on the run sheet)' : 'Nothing to confirm');
+          await refresh(); rerender();
+        }, 'Later');
+    }
+    if (j.status === 'active' && !seen.has(kNew)){
+      markSeen(kNew);
+      if (i === n-1 && (j.origin === 'accepted' || j.origin === 'loaded') && j.departed_gt < 0){
+        if (i === 0 && !s.truck_signed){
+          setTab('check'); beep();
+          openModal(j.origin === 'loaded' ? 'Job in progress – no sheet on file' : 'New shift – Run 1 accepted', `<p><b>${esc(j.cargo)}</b>${j.cargo_mass?` (${(j.cargo_mass/1000).toFixed(1)} t)`:''}<br>${esc(j.src_company||'')} ${esc(j.src_city)} → ${esc(j.dst_company||'')} ${esc(j.dst_city)}</p>
+            <p>Do your daily walkaround check of the truck${form.trailers.length?' and trailer T1':''} and sign it off before you move off.</p>${S.tacho && !S.tacho.card_in ? '<p>💳 Insert your driver card in the tachograph (Tachograph tab, CARD 1) before you drive.</p>' : ''}`, 'Start check');
+        } else if (i > 0) {
+          beep();
+          const ti = form.trailers.findIndex(t => t.job === String(i));
+          openModal(`Run ${i+1} accepted`, `<p><b>${esc(j.cargo)}</b>${j.cargo_mass?` (${(j.cargo_mass/1000).toFixed(1)} t)`:''}<br>${esc(j.src_company||'')} ${esc(j.src_city)} → ${esc(j.dst_company||'')} ${esc(j.dst_city)}</p>
+            <p>Added to this shift${ti>=0?` with its own trailer column <b>T${ti+1}</b>`:''}. Your truck check still stands. Do the trailer's pre-use check (Pre T${ti>=0?ti+1:''} column, travelling height) and sign it before you move off.</p>`,
+            'Go to check sheet', () => setTab('check'));
+        }
+      }
+    }
+    if (j.status === 'delivered' && !seen.has(kDel)){
+      markSeen(kDel);
+      if (j.delivered_gt >= 0 && i === n-1){
+        beep();
+        const ti = form.trailers.findIndex(t => t.job === String(i));
+        openModal(`Run ${i+1} delivered`, `<p>Delivered to <b>${esc(j.dst_company||j.dst_city)}</b>${j.delivered_cargo_damage>=0?` – cargo damage ${(j.delivered_cargo_damage*100).toFixed(1)}%`:''}.</p>
+          <p>Leaving the trailer here? Do its <b>drop check</b> (Post T${ti>=0?ti+1:''} column) and sign it. Your truck's post-use check waits until you finish your shift – take your next job or go to Post-Trip &amp; File to finish.</p>`, 'Go to check sheet', () => setTab('check'));
+      }
+    }
+  });
+}
+
+async function doFinish(){
+  const c = ctx();
+  const go = async () => {
+    await saveNow();
+    const res = await api('/api/finish?id=' + encodeURIComponent(shiftId), {method:'POST'});
+    if (res.ok){ lastFiledId = res.id; toast('Shift filed ✓'); shiftId = '__refresh__'; await refresh(); askResetHours(); }
+    else toast('Could not file: ' + (res.error||'error'));
+  };
+  const warn = [];
+  if (!c.form.pre_signed) warn.push('the shift start check is not signed');
+  if (!c.form.post_signed) warn.push('the end-of-shift check is not signed');
+  if (c.shift.jobs.some(j => j.status === 'active')) warn.push('a run is still in progress');
+  if (warn.length) openModal('Finish shift and file?', `<p>Heads up: ${warn.join(', ')}.</p><p>File it anyway? It will be saved to History as it stands.</p>`, 'File anyway', go, 'Cancel');
+  else go();
+}
+
+function askResetHours(){
+  openModal('Shift filed – reset your hours?', `<p>Your sheet is filed. What next?</p>
+    <ul style="margin:6px 0 10px 18px;padding:0">
+      <li><b>Find somewhere to rest</b> – your hours stay as they are. Set <b>Break/Rest</b> on the tachograph and take your break or daily rest ${isSA()?'':'in the game '}before you drive again.</li>
+      <li><b>Reset now</b> – clears driving time, breaks and working time so you can save and quit, or carry on hauling without interruption. The tachograph logs it as a driver reset, not as rest.</li></ul>
+    <label class="cb"><input type="checkbox" id="rsWeek"> Also reset weekly driving (start a fresh week)</label>`,
+    'Reset now', async () => {
+      const week = $('#rsWeek') && $('#rsWeek').checked;
+      const r = await api('/api/tacho/reset?src=page&week=' + (week ? 1 : 0), {method:'POST'});
+      if (r.ok){ toast('Driving and working time reset'); await refresh(); } else toast('Could not reset: ' + (r.error || 'error'));
+    }, "I'll find a place to rest", () => toast('Hours kept – choose Break/Rest on the tachograph when you stop'));
+}
+
+// ------------------------------------------------- edit a filed sheet
+function renderEditBanner(){
+  if (view.mode !== 'edit') return;
+  $('#archBanner').innerHTML = `<div class="archived-banner banner warn noprint"><span class="grow">✎ Editing filed shift <b>${esc(view.shift.id)}</b> – everything on the sheet is editable, and raw plugin data is on the <b>Mod data</b> tab. ${editDirty?'<b>Unsaved changes.</b>':'No changes yet.'}</span>
+    <button class="btn small" data-goto="mod">Mod data</button><button class="btn small primary" data-act="edit-save"${editDirty?'':' disabled'}>Save changes</button><button class="btn small" data-act="edit-cancel">Cancel</button></div>`;
+}
+async function enterEdit(id){
+  const raw = await api('/api/run?id=' + encodeURIComponent(id));
+  if (!raw || raw.ok === false){ toast('Could not open that sheet'); return; }
+  if (view.mode === 'live' && dirty) await saveNow();
+  if (view.mode !== 'edit') liveStash = {form, shiftId, formRev};
+  const shift = normShift(raw);
+  if (!shift.tacho_summary) shift.tacho_summary = {};
+  form = parseForm(shift, (S&&S.settings)||{});
+  view = {mode:'edit', shift, id};
+  editDirty = false;
+  renderAll(); renderBanners(); renderTachoBar(); setTab('check');
+}
+function leaveEdit(toArchive){
+  const shift = view.shift, f = form;
+  if (liveStash){ form = liveStash.form; shiftId = '__refresh__'; formRev = liveStash.formRev; liveStash = null; }
+  view = toArchive ? {mode:'archive', shift, form:f} : {mode:'live'};
+  editDirty = false;
+}
+async function saveEdit(){
+  const sh = JSON.parse(JSON.stringify(view.shift));
+  const now = new Date();
+  const real = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  sh.events = sh.events || [];
+  sh.events.push({gt:-1, real, type:'edit', text:'Sheet edited after filing'});
+  sh.edited = true; sh.edited_real = real;
+  sh.truck_signed = !!form.pre_signed; sh.end_signed = !!form.post_signed; sh.sigs = computeSig(form, sh);
+  sh.form = JSON.stringify(form);
+  const km = (sh.end_odo >= 0 && sh.start_odo >= 0) ? (sh.end_odo - sh.start_odo).toFixed(1) : '';
+  const q = new URLSearchParams({id: view.id, status: sh.status || 'closed', filed: sh.filed === false ? '0' : '1',
+    from: sh.jobs.length ? (sh.jobs[0].src_city||'') : '', to: sh.jobs.length ? (sh.jobs[sh.jobs.length-1].dst_city||'') : '',
+    cargo: sh.jobs.length === 1 ? (sh.jobs[0].cargo||'') : `${sh.jobs.length} runs`, plate: sh.truck_plate || '', km});
+  const res = await api('/api/run/save?' + q, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(sh)});
+  if (!res.ok){ toast('Could not save: ' + (res.error || 'error')); return; }
+  view.shift = sh; toast('Changes saved to the filed sheet ✓');
+  leaveEdit(true); renderAll(); renderBanners(); renderTachoBar(); setTab('check');
+}
+
+// Raw plugin data editor (edit mode). Types: text, num, gt (game time), bool, pct (0-1 shown as %), sel:a|b|c
+const MOD_SHIFT = [['Truck reg','truck_plate','text'],['Truck make','truck_brand','text'],['Truck model','truck_name','text'],['Own truck','owned','bool'],
+  ['Shift start','start_gt','gt'],['Shift end','end_gt','gt'],['Start odometer (km)','start_odo','num'],['End odometer (km)','end_odo','num'],
+  ['Diesel added (L)','fuel_added','num'],['AdBlue added (L)','adblue_added','num'],['Fines (count)','fines_count','num'],['Fines total','fines_total','num'],
+  ['Tolls total','tolls_total','num'],['Revenue total','revenue_total','num'],['Driving (min)','drive_min','num'],['Other work (min)','work_min','num'],
+  ['Availability (min)','poa_min','num'],['Break/rest (min)','rest_min','num'],['Moved off before check','moved_before_check','bool'],
+  ['Traffic offences in game','traffic_offences','sel:on|off|unknown'],['Status','status','sel:closed|open'],['Filed by driver','filed','bool']];
+const MOD_JOB = [['Status','status','sel:active|delivered|cancelled|ended'],['Cargo','cargo','text'],['Cargo mass (kg)','cargo_mass','num'],['Units','cargo_unit_count','num'],
+  ['Collect – company','src_company','text'],['Collect – city','src_city','text'],['Deliver – company','dst_company','text'],['Deliver – city','dst_city','text'],
+  ['Accepted','accepted_gt','gt'],['Departed','departed_gt','gt'],['Delivery deadline','delivery_deadline_gt','gt'],['Delivered','delivered_gt','gt'],
+  ['Start odometer (km)','start_odo','num'],['End odometer (km)','end_odo','num'],['Planned distance (km)','planned_km','num'],
+  ['Trailer plate','trailer_plate','text'],['Trailer make','trailer_brand','text'],['Trailer model','trailer_name','text'],['Trailer body','trailer_body','text'],
+  ['Income','income','num'],['Revenue','revenue','num'],['XP','earned_xp','num'],['Cargo damage at delivery','delivered_cargo_damage','pct'],['Highest cargo damage','max_cargo_damage','pct'],
+  ['Delivered late','late','bool'],['Minutes late','late_min','num'],['Moved off before check','moved_before_check','bool'],
+  ['Truck wear at departure','truck_wear_start','pct'],['Truck wear at delivery','truck_wear_end','pct'],['Trailer wear at departure','trailer_wear_start','pct'],['Trailer wear at delivery','trailer_wear_end','pct'],
+  ['Temperature type','temp_type','sel:none|chilled|frozen|'],['Temp at departure (°C)','temp_depart','num'],['Temp at delivery (°C)','temp_arrive','num'],
+  ['Temperature excursion','exc_happened','bool'],['Customer informed','exc_informed','bool'],['Critical: not informed','exc_infringed','bool'],
+  ['Back in safe range','rec_happened','bool'],['Safe temp confirmed','rec_informed','bool'],['Critical: safe temp not confirmed','rec_infringed','bool']];
+const MOD_TACHO = [['Driving since break (min)','cont_drive_min','num'],['Daily driving (min)','daily_drive_min','num'],['Weekly driving (min)','week_drive_min','num'],
+  ['Working since break (min)','work_since_break_min','num'],['Working time today (min)','day_work_min','num'],['Breaks today (min)','day_break_min','num'],['Breaks taken','breaks_taken','num']];
+function parseGT(txt, base, future){
+  txt = String(txt||'').trim(); if (!txt) return -1;
+  const m = txt.match(/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*\s+(\d{1,2}):(\d{2})$/i); if (!m) return null;
+  const dow = ['mon','tue','wed','thu','fri','sat','sun'].indexOf(m[1].toLowerCase());
+  const baseDay = Math.floor((base >= 0 ? base : 0) / 1440);
+  let delta = ((dow - baseDay % 7) + 7) % 7; if (delta > 3) delta -= 7;
+  let g = (baseDay + delta) * 1440 + (+m[2]) * 60 + (+m[3]);
+  if (future && base >= 0 && g < base - 60) g += 7 * 1440;  // a deadline is in the coming week
+  return g;
+}
+function modInput(obj, path, key, type, base){
+  const v = obj[key];
+  const attrs = `data-m="${path}" data-mt="${type}"${type==='gt'?` data-base="${base}"`:''}`;
+  if (type === 'bool') return `<select class="f" ${attrs}><option value="1"${v?' selected':''}>Yes</option><option value="0"${!v?' selected':''}>No</option></select>`;
+  if (type.startsWith('sel:')) return `<select class="f" ${attrs}>${type.slice(4).split('|').map(o=>`<option value="${o}"${String(v??'')===o?' selected':''}>${o||'(not set)'}</option>`).join('')}</select>`;
+  let shown = v;
+  if (type === 'gt') shown = fmtGT(v);
+  if (type === 'pct') shown = v != null && v >= 0 ? (v*100).toFixed(1) : '';
+  if (type === 'num') shown = v == null || (typeof v === 'number' && v <= -900) ? '' : v;
+  return `<input class="f" ${attrs} value="${esc(shown ?? '')}" placeholder="${type==='gt'?'e.g. Thu 14:32':type==='pct'?'%':''}">`;
+}
+function modTable(obj, prefix, spec, base){
+  return `<table class="form"><tbody>${spec.map(([lab,key,type]) => `<tr><th style="width:42%">${esc(lab)}</th><td>${modInput(obj, prefix+key, key, type, base)}</td></tr>`).join('')}</tbody></table>`;
+}
+function renderModTab(){
+  const el = $('#tab-mod');
+  const live = view.mode === 'live' && isSA() && S && S.shift;
+  if (view.mode !== 'edit' && !live){ el.innerHTML = ''; return; }
+  const sh = live ? S.shift : view.shift;
+  const sp = live ? 'shift.' : '', tobj = live ? S.tacho : sh.tacho_summary, tp = live ? 'tacho.' : 'tacho_summary.';
+  const evTypes = 'job|check|drive|delivery|break|tacho|refuel|fine|toll|ferry|train|warning|infringement|edit';
+  el.innerHTML = `<div class="sheet">
+    <h2 class="sec" style="margin-top:0">Mod data – shift ${esc(sh.id)} <small>${live ? 'everything ETS2 Tacho and More recorded for the open shift – changes save when you leave a box.' : 'values the plugin recorded.'} Times as “Thu 14:32”. Changes show on the sheet tabs.</small></h2>
+    <div class="grid2"><div><h3 style="margin:6px 0">Shift</h3>${modTable(sh, sp, MOD_SHIFT, sh.start_gt)}</div>
+      <div><h3 style="margin:6px 0">${live ? 'Tachograph now' : 'Tachograph at end of shift'}</h3>${modTable(tobj, tp, MOD_TACHO, sh.start_gt)}</div></div>
+    ${sh.jobs.map((j,i)=>`<h2 class="sec">Run ${i+1} – ${esc(j.cargo||'')} <small>${esc(j.src_city||'')} → ${esc(j.dst_city||'')}</small></h2><div class="grid2"><div>${modTable(j, `jobs.${i}.`, MOD_JOB.slice(0, 20), j.accepted_gt>=0?j.accepted_gt:sh.start_gt)}</div><div>${modTable(j, `jobs.${i}.`, MOD_JOB.slice(20), j.accepted_gt>=0?j.accepted_gt:sh.start_gt)}</div></div>`).join('')}
+    <h2 class="sec">Run log <button class="btn small" data-act="mod-add-event">+ Add entry</button></h2>
+    <table class="form"><thead><tr><th style="width:120px">Game time</th><th style="width:150px">Real time</th><th style="width:130px">Type</th><th>Event</th><th style="width:40px"></th></tr></thead><tbody>
+    ${(sh.events||[]).map((e,i)=>`<tr><td>${modInput(e, `events.${i}.gt`, 'gt', 'gt', sh.start_gt)}</td><td>${live ? `<span class="autotxt">${esc(e.real)}</span>` : modInput(e, `events.${i}.real`, 'real', 'text')}</td><td>${modInput(e, `events.${i}.type`, 'type', 'sel:'+evTypes)}</td><td>${modInput(e, `events.${i}.text`, 'text', 'text')}</td><td><button class="btn small danger" data-act="mod-del-event" data-ei="${i}" title="Delete">✕</button></td></tr>`).join('')}
+    </tbody></table>
+    <p class="legalnote">${live ? 'Raw values ETS2 Tacho and More keeps for this shift. Most of these also show on the sheet tabs.' : 'The original as-filed copy is kept next to the sheet (…​.orig.json) the first time you save an edit, and the run log records that the sheet was edited.'}</p></div>`;
+}
+
+// ------------------------------------------------------- driver score
+const SCORE_W = {hours:18, wtd:10, checks:14, cargo:14, truck:8, trailer:8, punct:14, traffic:8, temp:6};
+const clamp = v => Math.max(0, Math.min(100, Math.round(v)));
+function computeScore(shifts, trafficNow){
+  const A = {hours:[], wtd:[], checks:[], temp:[], fines:[], delivered:0, late:[], cargo:[], truck:[], trailer:[], reefer:0, excursions:0, informed:0, recoveries:0, recInformed:0,
+    noStart:0, noEnd:0, trafficOn:0, trafficOff:0, runs:0};
+  for (const sh of shifts){
+    const ev = sh.events || [];
+    const inf = ev.filter(e => e.type === 'infringement');
+    A.hours.push(...inf.filter(e => /561\/2006|165\/2014/.test(e.text)));
+    A.wtd.push(...inf.filter(e => /Working Time/i.test(e.text)));
+    A.checks.push(...inf.filter(e => /moved off/i.test(e.text)));
+    A.temp.push(...inf.filter(e => /CRITICAL: Temperature/i.test(e.text)));
+    const tr = sh === (S && S.shift) ? trafficNow : (sh.traffic_offences || 'unknown');
+    if (tr === 'off') A.trafficOff++; else { A.trafficOn++; A.fines.push(...ev.filter(e => e.type === 'fine')); }
+    if (sh.status === 'closed'){ if (!sh.truck_signed) A.noStart++; if (!sh.end_signed) A.noEnd++; }
+    for (const j of (sh.jobs || [])){
+      A.runs++;
+      if (j.temp_type === 'chilled' || j.temp_type === 'frozen'){ A.reefer++; if (j.exc_happened){ A.excursions++; if (j.exc_informed) A.informed++; } if (j.rec_happened){ A.recoveries++; if (j.rec_informed) A.recInformed++; } }
+      if (j.status !== 'delivered') continue;
+      A.delivered++;
+      if (j.late) A.late.push(j);
+      A.cargo.push(Math.max(j.delivered_cargo_damage ?? -1, j.max_cargo_damage ?? 0) * 100);
+      if (j.truck_wear_start >= 0 && j.truck_wear_end >= 0) A.truck.push(Math.max(0, (j.truck_wear_end - j.truck_wear_start) * 100));
+      if (j.trailer_wear_start >= 0 && j.trailer_wear_end >= 0) A.trailer.push(Math.max(0, (j.trailer_wear_end - j.trailer_wear_start) * 100));
+    }
+  }
+  const avg = a => a.length ? a.reduce((x,y)=>x+y,0)/a.length : 0;
+  const list = (arr, n=4) => arr.slice(0, n).map(e => `${fmtGT(e.gt)} – ${esc(e.text)}`);
+  const C = [];
+  C.push({k:'hours', name:"Drivers' hours", sub:'EC 561/2006 – 4h30 / 9–10h / 56h · driver card in', score:clamp(100 - 25*A.hours.length),
+    lines: A.hours.length ? [`${A.hours.length} infringement${A.hours.length>1?'s':''}`, ...list(A.hours)] : ['No drivers\' hours infringements']});
+  C.push({k:'wtd', name:'Working time', sub:'Road Transport (Working Time) Regs – 6h without a break', score:clamp(100 - 25*A.wtd.length),
+    lines: A.wtd.length ? [`${A.wtd.length} infringement${A.wtd.length>1?'s':''}`, ...list(A.wtd)] : ['Breaks taken on time']});
+  C.push({k:'checks', name:'Vehicle checks', sub:'Walkaround before moving off, sheets signed', score:clamp(100 - 20*A.checks.length - 15*A.noStart - 10*A.noEnd),
+    lines: [`${A.checks.length} move-off${A.checks.length===1?'':'s'} before the check was signed`, ...(A.noStart?[`${A.noStart} filed shift(s) without a start check signature`]:[]), ...(A.noEnd?[`${A.noEnd} filed shift(s) without an end-of-shift signature`]:[])]});
+  C.push(A.delivered ? {k:'cargo', name:'Cargo care', sub:'Average cargo damage on delivery', score:clamp(100 - 8*avg(A.cargo)), lines:[`Average damage ${avg(A.cargo).toFixed(1)}% over ${A.delivered} deliver${A.delivered===1?'y':'ies'}`, `Worst ${Math.max(...A.cargo).toFixed(1)}%`]}
+                     : {k:'cargo', name:'Cargo care', na:'No deliveries yet'});
+  C.push(A.truck.length ? {k:'truck', name:'Truck damage', sub:'Wear added per run (0.5% allowed)', score:clamp(100 - 15*avg(A.truck.map(x=>Math.max(0,x-0.5)))), lines:[`Average ${avg(A.truck).toFixed(2)}% per run`, `Total ${A.truck.reduce((a,b)=>a+b,0).toFixed(2)}%`]}
+                        : {k:'truck', name:'Truck damage', na: A.delivered ? 'Not recorded' : 'No completed runs yet'});
+  C.push(A.trailer.length ? {k:'trailer', name:'Trailer damage', sub:'Wear added per run (0.5% allowed)', score:clamp(100 - 15*avg(A.trailer.map(x=>Math.max(0,x-0.5)))), lines:[`Average ${avg(A.trailer).toFixed(2)}% per run`, `Total ${A.trailer.reduce((a,b)=>a+b,0).toFixed(2)}%`]}
+                          : {k:'trailer', name:'Trailer damage', na: A.delivered ? 'Not recorded' : 'No completed runs yet'});
+  C.push(A.delivered ? {k:'punct', name:'Punctuality', sub:'Delivered by the deadline', score:clamp(100 * (A.delivered - A.late.length) / A.delivered),
+      lines:[`${A.delivered - A.late.length} of ${A.delivered} on time`, ...A.late.slice(0,4).map(j => `${esc(j.dst_city||'')}: ${fmtDur(j.late_min)} late`)]}
+                     : {k:'punct', name:'Punctuality', na:'No deliveries yet'});
+  C.push(A.trafficOn === 0 ? {k:'traffic', name:'Traffic offences', na: isSA() ? 'Switched off in Settings – not scored' : 'Disabled in game – not scored'}
+      : {k:'traffic', name:'Traffic offences', sub: isSA() ? 'Fines logged on the run sheet' : 'Fines from the game', score:clamp(100 - 15*A.fines.length), lines: A.fines.length ? [`${A.fines.length} fine${A.fines.length>1?'s':''}`, ...list(A.fines)] : ['No fines'], note: A.trafficOff ? `${A.trafficOff} shift(s) with offences disabled left out` : ''});
+  C.push(A.reefer ? {k:'temp', name:'Temperature control', sub:'Reefer faults & safe-temp confirmations reported to the customer', score:clamp(100 - 50*A.temp.length),
+      lines:[`${A.reefer} reefer run${A.reefer>1?'s':''}, ${A.excursions} out-of-temp event${A.excursions===1?'':'s'}`, `${A.informed} fault${A.informed===1?'':'s'} reported to the customer`, ...(A.recoveries?[`${A.recInformed} of ${A.recoveries} safe-temp recover${A.recoveries===1?'y':'ies'} confirmed to the customer`]:[]), ...(A.temp.length?[`${A.temp.length} CRITICAL – not reported/confirmed`]:[])]}
+     : {k:'temp', name:'Temperature control', na:'No temperature-controlled runs'});
+  let wsum = 0, tot = 0;
+  for (const c of C) if (!c.na){ wsum += SCORE_W[c.k]; tot += SCORE_W[c.k] * c.score; }
+  return {cats:C, overall: wsum ? Math.round(tot / wsum) : null, runs:A.runs, shifts:shifts.length};
+}
+const scoreColor = v => v >= 90 ? '#16a34a' : v >= 75 ? '#65a30d' : v >= 60 ? '#d97706' : '#dc2626';
+const scoreGrade = v => v >= 90 ? 'Excellent' : v >= 75 ? 'Good' : v >= 60 ? 'Needs improvement' : 'Poor';
+async function renderScoreTab(){
+  const el = $('#tab-score');
+  const head = `<div class="sheet"><h2 class="sec" style="margin-top:0">Driver Score <span class="scope noprint"><button data-scope="shift" class="${scoreScope==='shift'?'on':''}">This shift</button><button data-scope="all" class="${scoreScope==='all'?'on':''}">All shifts</button></span></h2>`;
+  let shifts = [];
+  if (scoreScope === 'shift'){
+    const sh = view.mode === 'live' ? (S && S.shift) : view.shift;
+    if (sh) shifts = [sh];
+  } else {
+    el.innerHTML = head + '<p class="autotxt">Loading filed shifts…</p></div>';
+    const hist = await api('/api/history');
+    const ids = ((hist && hist.items) || []).slice(0, 60).map(i => i.id);
+    for (const id of ids){ const r = await api('/api/run?id=' + encodeURIComponent(id)); if (r && r.ok !== false) shifts.push(normShift(r)); }
+    if (S && S.shift) shifts.unshift(S.shift);
+  }
+  if (!shifts.length){ el.innerHTML = head + '<p>No shift to score yet – accept a job to start one.</p></div>'; return; }
+  const trafficNow = (S && S.traffic && S.traffic.effective) || 'unknown';
+  const R = computeScore(shifts, trafficNow);
+  const card = c => c.na ? `<div class="scard na"><h3>${esc(c.name)}<b>N/A</b></h3><div class="sub">${esc(c.na)}</div></div>`
+    : `<div class="scard"><h3>${esc(c.name)}<b style="color:${scoreColor(c.score)}">${c.score}</b></h3><div class="sub">${esc(c.sub)} · weight ${SCORE_W[c.k]}</div>
+       <div class="sbar"><i style="width:${c.score}%;background:${scoreColor(c.score)}"></i></div><ul>${c.lines.map(l=>`<li>${l}</li>`).join('')}${c.note?`<li><i>${esc(c.note)}</i></li>`:''}</ul></div>`;
+  const o = R.overall;
+  el.innerHTML = head + `<div class="score-grid">${R.cats.map(card).join('')}</div>
+    <div class="overall"><div class="ring" style="--v:${o??0};--rc:${scoreColor(o??0)}"><div><div><b>${o ?? '–'}</b><br><small>out of 100</small></div></div></div>
+      <div><div style="font-size:22px;font-weight:700">${o==null?'Not enough data yet':scoreGrade(o)}</div>
+      <div style="color:#555;margin-top:4px">Overall score from ${R.shifts} shift${R.shifts===1?'':'s'} and ${R.runs} run${R.runs===1?'':'s'}. Categories marked N/A are left out and the rest re-weighted.</div>
+      <div style="color:#555;margin-top:4px">Traffic offences: <b>${esc(trafficNow)}</b>${isSA() ? ' (fines you log on the run sheet)' : S&&S.traffic&&S.traffic.setting==='auto'?' (from your game profile)':''}.</div></div></div></div>`;
+}
+
+async function viewArchived(id){
+  const raw = await api('/api/run?id=' + encodeURIComponent(id));
+  if (!raw || raw.ok === false){ toast('Could not open that sheet'); return; }
+  const shift = normShift(raw);
+  view = {mode:'archive', shift, form: parseForm(shift, (S&&S.settings)||{})};
+  renderAll(); renderBanners(); setTab('check');
+}
+
+function setTab(t){
+  tab = t;
+  for (const b of $$('nav#tabs button')) b.classList.toggle('on', b.dataset.tab === t);
+  for (const p of $$('.tabpane')) p.classList.toggle('active', p.id === 'tab-'+t);
+  if (t === 'history') renderHistory();
+  if (t === 'settings') renderSettings();
+  if (t === 'tacho') renderTachoTab();
+  if (t === 'score') renderScoreTab();
+  if (t === 'mod') renderModTab();
+  if (view.mode === 'edit' && ['check','run','post'].includes(t)) renderAll();
+  window.scrollTo({top:0});
+}
+
+async function renderHistory(){
+  const el = $('#tab-history');
+  el.innerHTML = `<div class="sheet"><h2 class="sec" style="margin-top:0">Filed sheets</h2><p class="autotxt">Loading…</p></div>`;
+  const res = await api('/api/history');
+  const items = (res && res.items) || [];
+  el.innerHTML = `<div class="sheet"><h2 class="sec" style="margin-top:0">Filed sheets <small>${items.length} on file · saved in ${esc(maskPath((S&&S.data_dir)||'your Documents folder'))}</small></h2>
+   ${items.length ? `<div class="scroll"><table class="form hist"><thead><tr><th>Filed</th><th>From</th><th>To</th><th>Cargo / runs</th><th>Unit reg</th><th>Distance</th><th>Status</th><th></th></tr></thead><tbody>${
+     items.map(i=>`<tr><td class="autotxt">${esc(i.filed_real)}</td><td>${esc(i.from)}</td><td>${esc(i.to)}</td><td>${esc(i.cargo)}</td><td class="autotxt">${esc(i.plate)}</td><td class="autotxt">${i.km?dist(parseFloat(i.km)):''}</td>
+       <td>${esc(i.status)}${i.filed?'':' <small style="color:#a15c07">(auto-filed)</small>'}</td><td class="right" style="white-space:nowrap"><button class="btn small" data-view="${esc(i.id)}">View / print</button> <button class="btn small" data-edit="${esc(i.id)}">✎ Edit</button></td></tr>`).join('')}</tbody></table></div>`
+     : '<p>No sheets filed yet. They appear here when you press “Finish shift &amp; file”.</p>'}</div>`;
+}
+
+function renderSettings(){
+  const st = (S && S.settings) || {};
+  const row = (k, label, input, hint='') => `<div class="row"><label for="s_${k}">${label}</label>${input}${hint?`<div class="hint">${hint}</div>`:''}</div>`;
+  const t = (k, ph='') => `<input type="text" id="s_${k}" data-s="${k}" value="${esc(st[k]??'')}" placeholder="${esc(ph)}">`;
+  const b = k => `<select id="s_${k}" data-s="${k}"><option value="1"${st[k]?' selected':''}>Yes</option><option value="0"${!st[k]?' selected':''}>No</option></select>`;
+  const portField = revealNet ? `<input type="number" id="s_port" data-s="port" value="${esc(st.port)}">` : `<span class="masked">•••••</span>`;
+  const lanAddr = st.allow_lan ? `http://${netIP()}:${netPort()}/` : 'off – this PC only';
+  $('#tab-settings').innerHTML = `<div class="sheet settings">
+    <div class="streamer">
+      <h3>🎥 Streamer mode</h3>
+      <div style="font-size:13px;margin-bottom:6px">Your IP address, port and Windows user name are hidden on screen.</div>
+      <label class="cb"><input type="checkbox" id="revealNet"${revealNet?' checked':''}> Show IP address and port <span style="color:#666">(not saved – hidden again every time the sheet opens)</span></label>
+      <dl class="kv" style="margin-top:6px"><dt>Sheet on this PC</dt><dd><code class="url">${esc(localUrl())}</code></dd><dt>Sheet on a tablet/phone</dt><dd><code class="url">${esc(lanAddr)}</code></dd></dl>
+    </div>
+    <h2 class="sec" style="margin-top:0">Driver &amp; company</h2>
+    ${row('driver_name','Driver name', t('driver_name','e.g. J. Haddon'))}
+    ${row('driver_number','Driver / handscan number', t('driver_number'))}
+    ${row('company_name','Company name (sheet header)', t('company_name','e.g. Bedworth Haulage Ltd'))}
+    ${row('defects_reported_to','Defects reported to', t('defects_reported_to','Transport Office'))}
+    ${row('units','Distance units', `<select id="s_units" data-s="units"><option value="km"${st.units==='km'?' selected':''}>Kilometres</option><option value="mi"${st.units==='mi'?' selected':''}>Miles</option></select>`)}
+    ${row('show_company_checks','Show company checks', b('show_company_checks'), 'Dash cam, sat nav, ADAS, London DVS – handy but not legally required.')}
+    ${row('currency','Currency symbol', t('currency', isSA() ? '£' : 'game default'), 'Blank = ' + (isSA() ? '£' : 'the game\'s own currency') + '.')}
+    ${isSA() ? '' : row('truck_owned','Is the truck yours?', `<select id="s_truck_owned" data-s="truck_owned">${[['auto','Auto – mine unless it is a Quick Job'],['yes','Always my own truck'],['no','Never (company trucks)']].map(([v,l])=>`<option value="${v}"${st.truck_owned===v?' selected':''}>${l}</option>`).join('')}</select>`, 'Own truck: one sheet for the whole shift, every job adds a trailer column. Company truck: a new sheet per vehicle.')}
+    ${isSA() ? `<h2 class="sec">Traffic offences</h2>${row('traffic_offences','Score traffic offences', `<select id="s_traffic_offences" data-s="traffic_offences">${[['auto','Yes – fines I log count'],['on','Yes – fines I log count'],['off','No – leave them out of the Driver Score']].filter((x,i)=>i!==1 || st.traffic_offences==='on').map(([v,l])=>`<option value="${v}"${st.traffic_offences===v?' selected':''}>${l}</option>`).join('')}</select>`, 'Log fines with “+ Log a fine” on the Run Sheet.')}` : `<h2 class="sec">Game</h2>
+    ${row('traffic_offences','Traffic offences', `<select id="s_traffic_offences" data-s="traffic_offences">${[['auto','Auto – read from my game profile'],['on','On'],['off','Off']].map(([v,l])=>`<option value="${v}"${st.traffic_offences===v?' selected':''}>${l}</option>`).join('')}</select>`, S && S.traffic ? `Detected: <b>${esc(S.traffic.detected)}</b>${S.traffic.profile?` (profile “${esc(S.traffic.profile)}”)`:''} · used for scoring: <b>${esc(S.traffic.effective)}</b>. When off, traffic offences are left out of the Driver Score.` : '')}`}
+    <h2 class="sec">Refrigerated trailers</h2>
+    ${row('reefer_events','Random fridge faults (out of temperature)', b('reefer_events'))}
+    ${row('reefer_chance','Chance of a fault per reefer run (%)', `<input type="number" min="0" max="100" id="s_reefer_chance" data-s="reefer_chance" value="${esc(st.reefer_chance)}">`)}
+    ${row('reefer_inform_min','Time to inform the customer (game minutes)', `<input type="number" min="5" max="600" id="s_reefer_inform_min" data-s="reefer_inform_min" value="${esc(st.reefer_inform_min)}">`, 'Applies to both out-of-temperature faults and back-in-safe-range confirmations. Miss either and a CRITICAL infringement is logged. Ctrl+Shift+F7 informs the customer without leaving the game.')}
+    <h2 class="sec">Tachograph</h2>
+    ${isSA() ? row('clock_speed','Tachograph clock', `<select id="s_clock_speed" data-s="clock_speed">${[1,2,5,10,15,20,30,60].map(v=>`<option value="${v}"${+st.clock_speed===v?' selected':''}>${v===1?'Real time (your PC clock)':v+'× real time'}</option>`).join('')}</select>`, 'Speed it up to match a game clock (ETS2 runs about 19×). Going back to real time jumps the clock back to your PC time.') : ''}
+    ${row('card_required','Driving without a driver card is an infringement', b('card_required'), 'Click CARD 1 on the Tachograph tab (or use the hotkey) to insert or withdraw it.')}
+    ${isSA() ? '' : row('after_drive_mode','When you stop driving, switch to', `<select id="s_after_drive_mode" data-s="after_drive_mode">${[['work','Other work (like a real tacho)'],['poa','Availability (POA)'],['rest','Break / Rest'],['keep','Keep what I last chose']].map(([v,l])=>`<option value="${v}"${st.after_drive_mode===v?' selected':''}>${l}</option>`).join('')}</select>`)}
+    ${row('alert_lead','Warn me this many minutes before 4h30', `<input type="number" min="0" max="120" id="s_alert_lead" data-s="alert_lead" value="${esc(st.alert_lead)}">`, '0 = only alert at 4h30. ' + (isSA() ? 'Tachograph minutes.' : 'In-game minutes.'))}
+    ${row('alert_sound','Play the alert chime on the PC', b('alert_sound'))}
+    <h2 class="sec">Hotkeys <small>${(S && S.hotkeys && S.hotkeys.supported) ? 'global – they work while the game is fullscreen' : 'this computer: they work while the sheet window is focused – use Stream Deck web links in game'}</small></h2>
+    ${row('hotkeys','Use hotkeys', b('hotkeys'))}
+    ${HK.map(([k,a,l]) => { const ks = ((S && S.hotkeys && S.hotkeys.keys) || []).find(x => x.action === a);
+      const stx = !ks || !st[k] ? '' : ks.ok ? '<span class="hk-ok">✓ active</span>' : (S.hotkeys.supported ? `<span class="hk-bad">${esc(ks.error||'not active')}</span>` : '');
+      return `<div class="row"><label for="s_${k}">${l}</label><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input class="hk-in" id="s_${k}" data-s="${k}" value="${esc(st[k]||'')}" readonly placeholder="not set"><button class="btn small" data-act="hk-capture" data-hk="${k}">Change…</button><button class="btn small" data-act="hk-clear" data-hk="${k}">Clear</button>${stx}</span></div>`; }).join('')}
+    <p class="legalnote">Press <b>Change…</b>, then the keys. F13–F24 work on their own – ideal for Stream Deck <b>Hotkey</b> actions, as they don't clash with ${isSA()?'your game':'the game'}. Other keys need Ctrl, Shift or Alt. Changes apply straight away.</p>
+    <h2 class="sec">Opening the sheet</h2>
+    ${row('open_on_start', isSA() ? 'Open the sheet when the app starts' : 'Open the sheet when the game starts', b('open_on_start'))}
+    ${isSA() ? '' : row('auto_open','Open the sheet when a job is accepted', b('auto_open'))}
+    ${isSA() ? '' : row('auto_open_delivery','Open the sheet on delivery', b('auto_open_delivery'))}
+    ${row('open_mode','How to open it', `<select id="s_open_mode" data-s="open_mode"><option value="app"${st.open_mode==='app'?' selected':''}>Edge app window (no browser bars)</option><option value="browser"${st.open_mode==='browser'?' selected':''}>Default browser</option><option value="none"${st.open_mode==='none'?' selected':''}>Don't open – I'll use a tablet or bookmark</option></select>`, isSA() ? 'App window uses Edge or Chrome if installed.' : 'Fullscreen games minimise when a window opens. Borderless/windowed mode or a second screen avoids that.')}
+    ${isSA() ? '' : row('open_delay','Delay before opening (seconds)', `<input type="number" min="0" max="60" id="s_open_delay" data-s="open_delay" value="${esc(st.open_delay)}">`)}
+    <h2 class="sec">Network</h2>
+    ${row('allow_lan','Allow phones/tablets on my network', b('allow_lan'), isSA() ? 'Needs a restart of the app. Your firewall may ask to allow it.' : 'Needs a game restart. Windows will ask to allow ETS2 through the firewall.')}
+    ${row('port','Port', portField, revealNet ? (isSA() ? 'Needs a restart of the app.' : 'Needs a game restart.') : 'Hidden – tick “Show IP address and port” above to change it.')}
+    <div style="margin-top:14px;display:flex;gap:10px;align-items:center"><button class="btn primary" data-act="savesettings">Save settings</button>${isSA() ? '<button class="btn danger" data-act="quit-app" style="margin-left:auto">Quit ETS2 Tacho and More</button>' : ''}</div>
+    <p class="legalnote">Sheets and settings are stored in ${esc(maskPath((S&&S.data_dir)||'Documents\\Euro Truck Simulator 2\\Tacho and More'))}. ETS2 Tacho and More ${isSA() ? '(standalone)' : 'plugin'} v${esc((S&&S.version)||'')}</p></div>`;
+}
+
+const HK = [['hk_drive','drive','Drive'],['hk_work','work','Other work'],['hk_poa','poa','Availability (POA)'],['hk_rest','rest','Break / Rest'],['hk_dismiss','dismiss','Dismiss alert'],['hk_inform','inform','Inform customer (fridge fault / safe temp)'],['hk_card','card','Driver card in / out']];
+const HK_LABEL = Object.fromEntries(HK.map(([k,a,l]) => [a, l]));
+const HK_CODES = {NumpadAdd:'NumAdd',NumpadSubtract:'NumSub',NumpadMultiply:'NumMul',NumpadDivide:'NumDiv',NumpadDecimal:'NumDec',Insert:'Insert',Delete:'Delete',Home:'Home',End:'End',PageUp:'PageUp',PageDown:'PageDown',
+  ArrowUp:'Up',ArrowDown:'Down',ArrowLeft:'Left',ArrowRight:'Right',Pause:'Pause',ScrollLock:'ScrollLock',Space:'Space',Backquote:'Backquote',Minus:'Minus',Equal:'Equal',BracketLeft:'BracketLeft',BracketRight:'BracketRight',
+  Backslash:'Backslash',Semicolon:'Semicolon',Quote:'Quote',Comma:'Comma',Period:'Period',Slash:'Slash'};
+function hkKeyName(code){
+  let m;
+  if (/^F([1-9]|1\d|2[0-4])$/.test(code)) return code;
+  if ((m = code.match(/^Key([A-Z])$/))) return m[1];
+  if ((m = code.match(/^Digit(\d)$/))) return m[1];
+  if ((m = code.match(/^Numpad(\d)$/))) return 'Num' + m[1];
+  return HK_CODES[code] || null;
+}
+function comboOf(e){ const k = hkKeyName(e.code || ''); if (!k) return null; return [e.ctrlKey && 'Ctrl', e.shiftKey && 'Shift', e.altKey && 'Alt', e.metaKey && 'Win', k].filter(Boolean).join('+'); }
+const normCombo = c => String(c || '').toUpperCase().replace(/\s/g, '').replace('CONTROL', 'CTRL').replace('META', 'WIN').replace('CMD', 'WIN');
+function comboOk(c){ const parts = c.split('+'); const key = parts[parts.length-1]; return parts.length > 1 || /^F(1[3-9]|2[0-4])$/.test(key) || /^Num/.test(key) || key === 'Pause' || key === 'ScrollLock'; }
+function startCapture(k){
+  endCapture(false);
+  const el = $('#s_' + k); if (!el) return;
+  hkCapture = {k, old: el.value}; el.value = ''; el.placeholder = 'Press the keys… (Esc cancels)'; el.classList.add('cap');
+}
+function endCapture(save){
+  if (!hkCapture) return;
+  const el = $('#s_' + hkCapture.k);
+  if (el){ el.classList.remove('cap'); el.placeholder = 'not set'; if (!save) el.value = hkCapture.old; }
+  hkCapture = null;
+  if (save) saveSettings();
+}
+async function runHotkeyAction(a){
+  if (['drive','work','poa','rest'].includes(a)) return setMode(a);
+  if (a === 'dismiss'){ await api('/api/alert/dismiss?src=key', {method:'POST'}); pageChime.count = 99; return refresh(); }
+  if (a === 'inform'){ const r = await api('/api/reefer/inform?src=key', {method:'POST'}); toast(r.ok ? (r.kind === 'recovery' ? 'Customer informed – safe temperature restored' : 'Customer informed') : 'Nothing to report'); return refresh(); }
+  if (a === 'card'){ const r = await api('/api/tacho/card?act=toggle&src=key', {method:'POST'}); if (!r.ok) toast(r.error || 'Card error'); else toast(r.card_in ? 'Driver card inserted' : 'Driver card withdrawn'); return refresh(); }
+}
+document.addEventListener('keydown', e => {
+  if (hkCapture){
+    e.preventDefault(); e.stopPropagation();
+    if (e.key === 'Escape'){ endCapture(false); return; }
+    if (['Control','Shift','Alt','Meta','OS','AltGraph'].includes(e.key)) return;
+    const c = comboOf(e);
+    if (!c){ toast('That key can\'t be used – try F13–F24 or Ctrl/Shift/Alt + a key'); return; }
+    if (!comboOk(c)){ toast('Add Ctrl, Shift or Alt to that key (F13–F24 work on their own)'); return; }
+    const clash = HK.find(([k]) => k !== hkCapture.k && normCombo(($('#s_' + k) || {}).value) === normCombo(c));
+    if (clash){ toast(`${c} is already used for ${clash[2]}`); return; }
+    $('#s_' + hkCapture.k).value = c; endCapture(true); return;
+  }
+  if (!S || !S.settings || view.mode !== 'live' || isOff() || !S.settings.hotkeys) return;
+  const ae = document.activeElement; if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+  const c = comboOf(e); if (!c) return;
+  const hit = HK.find(([k]) => S.settings[k] && normCombo(S.settings[k]) === normCombo(c));
+  if (!hit) return;
+  e.preventDefault(); runHotkeyAction(hit[1]);
+}, true);
+
+async function saveSettings(){
+  const lines = $$('[data-s]').map(el => `${el.dataset.s}=${el.value.replace(/[\r\n]/g,' ')}`).join('\n');
+  const res = await api('/api/settings', {method:'POST', body: lines});
+  if (res.ok){ S.settings = res.settings; if (res.hotkeys) S.hotkeys = res.hotkeys; toast('Settings saved'); if (form && !form.company_name) form.company_name = res.settings.company_name; renderTop(); rerender(); renderSettings(); }
+  else toast('Could not save settings');
+}
+
+async function setMode(m){
+  const res = await api('/api/tacho/mode/' + m + '?src=page', {method:'POST'});
+  if (res.ok){ await refresh(); toast(`Tachograph: ${({drive:'Drive',work:'Other work',poa:'Availability',rest:'Break / Rest'})[m]}${res.moving && m!=='drive'?' (when you stop)':''}`); }
+  else toast(res.error || 'Could not change the tachograph');
+}
+
+function stampSign(){ return {gt: view.mode === 'edit' ? '(edited)' : fmtGT(nowGT()), real: new Date().toLocaleString('en-GB')}; }
+
+// ============================================================== events
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button, [data-goto], [data-act]'); if (!t) return;
+  if (t.tagName === 'A') e.preventDefault();
+  if (t.dataset.tab){ setTab(t.dataset.tab); return; }
+  if (t.dataset.goto){ setTab(t.dataset.goto); return; }
+  if (t.dataset.view){ viewArchived(t.dataset.view); return; }
+  if (t.dataset.edit){ enterEdit(t.dataset.edit); return; }
+  if (t.dataset.tk){ tachoKey(t.dataset.tk); return; }
+  if (t.dataset.scope){ scoreScope = t.dataset.scope; renderScoreTab(); return; }
+  if (t.dataset.mode){ setMode(t.dataset.mode); return; }
+  if (t.dataset.cell && editable()){
+    const [id, col] = t.dataset.cell.split('|');
+    setCell(id, col, cycle(form.checks[id][col] || ''));
+    rerender(); scheduleSave(); return;
+  }
+  if (t.dataset.allok && editable()){
+    const [g, col] = t.dataset.allok.split('|');
+    for (const it of visibleChecks(ctx())) if (it.g === g && it.cols.includes(col[0]) && !form.checks[it.id][col]) setCell(it.id, col, 'ok');
+    rerender(); scheduleSave(); return;
+  }
+  if (t.dataset.now && view.mode === 'live'){
+    const v = fmtGT(nowGT()); setPath(form, t.dataset.now, v);
+    const el = t.parentElement.querySelector('input'); if (el){ el.value = v; el.classList.remove('is-auto'); }
+    scheduleSave(); return;
+  }
+  if (t.dataset.sigclear && editable()){
+    form[t.dataset.sigclear] = ''; const cv = $(`canvas[data-sig="${t.dataset.sigclear}"]`);
+    if (cv) cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); updateMissing(); scheduleSave(); return;
+  }
+  const act = t.dataset.act; if (!act) return;
+  const c = ctx(); const ti = t.dataset.ti != null ? +t.dataset.ti : null;
+  if (act === 'inform'){ const r = await api('/api/reefer/inform?kind=excursion&src=page', {method:'POST'}); toast(r.ok ? 'Customer informed – logged on the run sheet' : 'Nothing to report'); await refresh(); rerender(); return; }
+  if (act === 'inform-rec'){ const r = await api('/api/reefer/inform?kind=recovery&src=page', {method:'POST'}); toast(r.ok ? 'Customer informed – safe temperature restored (logged on the run sheet)' : 'Nothing to confirm'); await refresh(); rerender(); return; }
+  if (act === 'edit-this'){ enterEdit(view.shift.id); return; }
+  if (act === 'edit-save'){ saveEdit(); return; }
+  if (act === 'edit-cancel'){ const go = () => { leaveEdit(false); refresh().then(()=>{ renderAll(); setTab('history'); }); }; if (editDirty) openModal('Discard changes?', '<p>Your edits to this filed sheet have not been saved.</p>', 'Discard', go, 'Keep editing'); else go(); return; }
+  if (act === 'mod-add-event'){ view.shift.events.push({gt:-1, real:'', type:'job', text:''}); editDirty = true; renderModTab(); renderEditBanner(); return; }
+  if (act === 'mod-del-event'){ view.shift.events.splice(+t.dataset.ei, 1); editDirty = true; renderModTab(); renderEditBanner(); return; }
+  if (act === 'print-tacho'){ makePrintout(); return; }
+  if (act === 'tear'){ openPrintoutSave(); return; }
+  if (act === 'po-txt' || act === 'po-pdf'){ savePrintout(act === 'po-pdf' ? 'pdf' : 'txt'); return; }
+  if (act === 'card-slot'){ if (!cardFlow && S && S.tacho) startCardFlow(S.tacho.card_in ? 'withdraw' : 'insert'); return; }
+  if (act === 'card-insert'){ if (!cardFlow) startCardFlow('insert'); return; }
+  if (act === 'hk-capture'){ startCapture(t.dataset.hk); return; }
+  if (act === 'hk-clear'){ endCapture(false); const el = $('#s_' + t.dataset.hk); if (el){ el.value = ''; saveSettings(); } return; }
+  if (act === 'launch-game'){ const r = await api('/api/launch-game', {method:'POST'}); toast(r.ok ? 'Starting the game through Steam – this page switches over when it is up' : 'Could not start the game'); return; }
+  if (act === 'quit-app'){ openModal('Quit ETS2 Tacho and More?', '<p>Your sheet and tachograph are saved. The page stops updating until you start ETS2 Tacho and More again.</p>', 'Quit', async () => { await api('/api/quit', {method:'POST'}); setTimeout(() => { document.body.innerHTML = '<div class="empty" style="margin:60px auto;max-width:520px"><h2>ETS2 Tacho and More has closed</h2><p>Start it again to carry on. You can close this window.</p></div>'; }, 400); }, 'Cancel'); return; }
+  if (act === 'sa-start-shift'){
+    const km = v => { const n = parseFloat(v); return isNaN(n) ? '' : String(units() === 'mi' ? n / 0.621371 : n); };
+    const q = new URLSearchParams({plate: $('#nsPlate').value.trim(), brand: $('#nsBrand').value.trim(), model: $('#nsModel').value.trim(), odo: km($('#nsOdo').value), owned: $('#nsOwned').value});
+    const r = await api('/api/newshift?' + q, {method:'POST'});
+    if (r.ok){ shiftId = '__refresh__'; await refresh(); setTab('check'); toast('Shift started – do your walkaround check'); } else toast(r.error || 'Could not start the shift');
+    return;
+  }
+  if (act === 'sa-add-run'){ saAddRun(); return; }
+  if (act === 'sa-depart'){ const r = await api('/api/run/depart?n=' + t.dataset.run, {method:'POST'}); if (!r.ok) toast(r.error || 'error'); await refresh(); rerender(); return; }
+  if (act === 'sa-cancel'){ openModal(`Cancel run ${t.dataset.run}?`, '<p>The run is marked cancelled on the sheet.</p>', 'Cancel run', async () => { await api('/api/run/cancel?n=' + t.dataset.run, {method:'POST'}); await refresh(); rerender(); }, 'Keep it'); return; }
+  if (act === 'sa-deliver'){ saDeliver(+t.dataset.run); return; }
+  if (act === 'sa-fine'){ saFine(); return; }
+  if (act === 'mod-add-event' && view.mode === 'live' && isSA()){ await api('/api/data/event?act=add&type=job&text=' + encodeURIComponent('Note'), {method:'POST'}); await refresh(); renderModTab(); return; }
+  if (act === 'mod-del-event' && view.mode === 'live' && isSA()){ await api('/api/data/event?act=del&i=' + t.dataset.ei, {method:'POST'}); await refresh(); renderModTab(); return; }
+  if (act === 'dismiss-alert'){ await api('/api/alert/dismiss?src=page', {method:'POST'}); pageChime.count = 99; await refresh(); return; }
+  if (act === 'unlock-sound'){ unlockAudio(); chime(); renderTachoBar(); return; }
+  if (act === 'test-chime'){ unlockAudio(); chime(); return; }
+  if (act === 'print'){ window.print(); return; }
+  if (act === 'savesettings'){ saveSettings(); return; }
+  if (act === 'back'){ view = {mode:'live'}; shiftId = '__refresh__'; await refresh(); setTab('check'); return; }
+  if (act === 'newshift'){ const res = await api('/api/newshift', {method:'POST'}); if (res.ok){ shiftId = '__refresh__'; await refresh(); setTab('check'); } return; }
+  if (!editable() || !form) return;
+  if (act === 'add-trailer'){ addTrailerFromGame(null); return; }
+  if (act === 'rm-trailer' && ti === form.trailers.length-1){
+    form.trailers.pop();
+    for (const ch of Object.values(form.checks)){ delete ch[`t${ti}pre`]; delete ch[`t${ti}post`]; }
+    for (const k of Object.keys(form.defects)) if (k.endsWith(`|t${ti}pre`) || k.endsWith(`|t${ti}post`)) delete form.defects[k];
+    scheduleSave(true); rerender(); return;
+  }
+  if (act === 'sign-pre'){
+    const miss = startMissing(c);
+    if (miss.length){ toast(`${miss.length} item${miss.length>1?'s':''} still to complete – see the list`); rerender(); return; }
+    const doSign = () => { const st = stampSign(); form.pre_signed = true; form.pre_signed_at = st.gt; form.pre_signed_real = st.real;
+      form.trailers.forEach(tr => { if (!tr.pre_signed){ tr.pre_signed = true; tr.pre_signed_at = st.gt; } });
+      scheduleSave(true); rerender(); toast('Shift start check signed – drive safely'); };
+    const dang = defectEntries(c,'pre').filter(x => x.d.assess === 'dangerous');
+    if (dang.length) openModal('Dangerous defect recorded', `<p>${dang.map(d=>esc(d.it.label)).join(', ')} is marked dangerous. The vehicle must not be used until it is repaired.</p><p>Sign the check anyway so the defect is on record?</p>`, 'Sign and report', doSign, 'Cancel');
+    else doSign();
+  } else if (act === 'unsign-pre'){ form.pre_signed = false; scheduleSave(true); rerender(); }
+  else if (act === 'sign-tpre'){
+    const miss = trailerPreMissing(c, ti);
+    if (miss.length){ openModal(`Trailer ${ti+1} – still to complete`, `<ul class="missing">${miss.slice(0,10).map(m=>`<li>${esc(m)}</li>`).join('')}</ul>`, 'OK'); return; }
+    const st = stampSign(); Object.assign(form.trailers[ti], {pre_signed:true, pre_signed_at:st.gt, pre_real:st.real});
+    scheduleSave(true); rerender(); toast(`Trailer T${ti+1} pre-use check signed`);
+  } else if (act === 'unsign-tpre'){ form.trailers[ti].pre_signed = false; scheduleSave(true); rerender(); }
+  else if (act === 'sign-tpost'){
+    const miss = colMissing(c, `t${ti}post`);
+    if (miss.length){ openModal(`Trailer ${ti+1} drop check – still to complete`, `<p>Fill in the Post T${ti+1} column on the check sheet:</p><ul class="missing">${miss.slice(0,10).map(m=>`<li>${esc(m)}</li>`).join('')}</ul>`, 'Go to check sheet', () => setTab('check'), 'Close'); return; }
+    const st = stampSign(); Object.assign(form.trailers[ti], {post_signed:true, post_signed_at:st.gt, post_real:st.real});
+    scheduleSave(true); rerender(); toast(`Trailer T${ti+1} drop check signed`);
+  } else if (act === 'unsign-tpost'){ form.trailers[ti].post_signed = false; scheduleSave(true); rerender(); }
+  else if (act === 'sign-post'){
+    const miss = endMissing(c);
+    if (miss.length){ toast(`${miss.length} item${miss.length>1?'s':''} still to complete`); rerender(); return; }
+    const st = stampSign(); form.post_signed = true; form.post_signed_at = st.gt; form.post_signed_real = st.real;
+    form.trailers.forEach(tr => { if (!tr.post_signed){ tr.post_signed = true; tr.post_signed_at = st.gt; } });
+    scheduleSave(true); rerender(); toast('End-of-shift check signed');
+  } else if (act === 'unsign-post'){ form.post_signed = false; scheduleSave(true); rerender(); }
+  else if (act === 'sign-decl'){
+    const d = form.decl || {}; const need = [];
+    if (!(d.rest && d.weekly && d.card && d.other)) need.push('tick all four boxes');
+    if (!form.decl_sig) need.push('sign in the box');
+    if (need.length){ toast('To sign the declaration: ' + need.join(' and ')); return; }
+    form.decl_signed = true; scheduleSave(); rerender();
+  } else if (act === 'unsign-decl'){ form.decl_signed = false; scheduleSave(); rerender(); }
+  else if (act === 'finish') doFinish();
+});
+
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (el.id === 'helpToggle'){ document.body.classList.toggle('showhelp', el.checked); return; }
+  if (el.id === 'revealNet'){ revealNet = el.checked; renderSettings(); if ($('#tab-tacho').classList.contains('active')) renderTachoTab(); return; }
+  if (el.id === 'pageSound'){ try { localStorage.setItem('rs_page_sound', el.checked ? '1' : '0'); } catch {} if (el.checked){ unlockAudio(); } renderTachoBar(); return; }
+  if (el.dataset && el.dataset.m && view.mode === 'edit'){ modChanged(el); return; }
+  if (!el.dataset || !el.dataset.f || !editable() || !form) return;
+  if (el.type === 'checkbox') setPath(form, el.dataset.f, el.checked);
+  else { el.classList.remove('is-auto'); setPath(form, el.dataset.f, el.value); }
+  if (el.dataset.f.includes('height_')) updateLive();
+  updateMissing();
+  scheduleSave();
+});
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.dataset && el.dataset.jf && view.mode === 'live' && isSA()){ jobFieldChanged(el); return; }
+  if (el.dataset && el.dataset.m && view.mode === 'live' && isSA()){ modChangedLive(el); return; }
+  if (el.tagName === 'SELECT' && el.dataset.m && view.mode === 'edit'){ modChanged(el); return; }
+  if (el.tagName === 'SELECT' && el.dataset.f && editable()){ setPath(form, el.dataset.f, el.value); updateMissing(); scheduleSave(); if (el.dataset.f.startsWith('defects.')) renderBanners(); }
+  if (el.dataset && el.dataset.f && /^trailers\.\d+\.(plate|name)$/.test(el.dataset.f) && editable()){ rerender(); }
+});
+function toKm(v){ const n = parseFloat(v); return isNaN(n) ? NaN : (units() === 'mi' ? n / 0.621371 : n); }
+async function postData(path, value){
+  const r = await api('/api/data/set?' + new URLSearchParams({path, value: String(value)}), {method:'POST'});
+  if (!r.ok) toast('Not saved: ' + (r.error || 'error'));
+  return r.ok;
+}
+async function jobFieldChanged(el){
+  const [i, field] = el.dataset.jf.split('.'); const t = el.dataset.jt; let v = el.value.trim();
+  if (t === 't') v = v === '' ? 0 : Math.round(parseFloat(v) * 1000);
+  else if (t === 'num') v = v === '' ? 0 : (field === 'planned_km' ? Math.round(toKm(v)) : parseFloat(v));
+  else if (t === 'gt'){ const g = parseGT(v, nowGT(), true); if (g === null){ el.style.outline = '2px solid #b42318'; toast('Use a day and time, e.g. Thu 18:00'); return; } v = g; }
+  if (typeof v === 'number' && isNaN(v)){ el.style.outline = '2px solid #b42318'; return; }
+  el.style.outline = '';
+  if (await postData(`jobs.${i}.${field}`, v)) await refresh();
+}
+async function modChangedLive(el){
+  const type = el.dataset.mt; let v = el.value;
+  if (type === 'num'){ v = v.trim() === '' ? -1 : parseFloat(v); if (isNaN(v)) return; }
+  else if (type === 'pct'){ v = v.trim() === '' ? -1 : parseFloat(v) / 100; if (isNaN(v)) return; }
+  else if (type === 'bool') v = v === '1' ? 1 : 0;
+  else if (type === 'gt'){ const g = parseGT(v, +el.dataset.base); if (g === null){ el.style.outline = '2px solid #b42318'; return; } v = g; }
+  el.style.outline = '';
+  if (await postData(el.dataset.m, v)){ await refresh(); toast('Saved'); }
+}
+function saAddRun(){
+  openModal('Add a run', `<div class="mform">
+    <label for="arCargo">Cargo</label><input id="arCargo" placeholder="e.g. Chilled food">
+    <label for="arMass">Weight (t)</label><input id="arMass" type="number" step="0.1" min="0" placeholder="optional">
+    <label for="arFrom">Collect from</label><input id="arFrom" placeholder="Company, town">
+    <label for="arTo">Deliver to</label><input id="arTo" placeholder="Company, town">
+    <label for="arTrailer">Trailer reg</label><input id="arTrailer" placeholder="e.g. C7953">
+    <label for="arType">Trailer type</label><select id="arType"><option>Curtainsider</option><option>Box</option><option>Flatbed</option><option>Tanker</option><option>Container</option><option>Tipper</option><option value="chilled">Reefer – chilled (1 to 7 °C)</option><option value="frozen">Reefer – frozen (−25 to −14 °C)</option></select>
+    <label for="arKm">Distance (${units()})</label><input id="arKm" type="number" min="0" placeholder="optional">
+    <label for="arDeadline">Deliver by</label><input id="arDeadline" placeholder="e.g. Thu 18:00 (optional)">
+    <label for="arIncome">Pay (${esc(cur())})</label><input id="arIncome" type="number" min="0" placeholder="optional">
+  </div><p class="legalnote">Everything can be changed later on the Run Sheet. A new trailer gets its own column on the check sheet.</p>`, 'Add run', async () => {
+    const type = $('#arType').value, dl = $('#arDeadline').value.trim();
+    const deadline = dl ? parseGT(dl, nowGT(), true) : -1;
+    if (deadline === null) toast('Deadline not understood – set it on the Run Sheet (e.g. Thu 18:00)');
+    const km = toKm($('#arKm').value);
+    const q = new URLSearchParams({cargo: $('#arCargo').value.trim(), mass: String(Math.round((parseFloat($('#arMass').value) || 0) * 1000)), from: $('#arFrom').value.trim(), to: $('#arTo').value.trim(),
+      trailer: $('#arTrailer').value.trim(), temp: (type === 'chilled' || type === 'frozen') ? type : 'none', body: (type === 'chilled' || type === 'frozen') ? '' : type,
+      km: isNaN(km) ? '' : String(Math.round(km)), deadline: deadline == null || deadline < 0 ? '' : String(deadline), income: $('#arIncome').value.trim()});
+    const r = await api('/api/run/add?' + q, {method:'POST'});
+    if (r.ok){ await refresh(); rerender(); toast(`Run ${r.run} added – check the trailer and sign its pre-use check`); } else toast(r.error || 'Could not add the run');
+  }, 'Cancel');
+  setTimeout(() => { const el = $('#arCargo'), ae = document.activeElement; if (el && !(ae && ae.closest && ae.closest('#modal') && ae.tagName !== 'BUTTON')) el.focus(); }, 50);
+}
+function saDeliver(n){
+  const j = S.shift.jobs[n-1] || {};
+  openModal(`Run ${n} delivered`, `<div class="mform">
+    <label for="dvDamage">Cargo damage (%)</label><input id="dvDamage" type="number" min="0" max="100" step="0.1" value="0">
+    <label for="dvPay">Pay received (${esc(cur())})</label><input id="dvPay" type="number" min="0" value="${esc(j.income || '')}">
+  </div><p class="legalnote">Delivered at ${esc(fmtGT(nowGT()))}. Late if after the deadline.</p>`, 'Delivered', async () => {
+    const q = new URLSearchParams({n: String(n), damage: $('#dvDamage').value || '0', revenue: $('#dvPay').value || '0'});
+    const r = await api('/api/run/deliver?' + q, {method:'POST'}); if (!r.ok) toast(r.error || 'error'); await refresh(); rerender();
+  }, 'Cancel');
+}
+function saFine(){
+  openModal('Log a fine', `<div class="mform"><label for="fnAmount">Amount (${esc(cur())})</label><input id="fnAmount" type="number" min="0">
+    <label for="fnOff">Offence</label><input id="fnOff" placeholder="e.g. Speeding"></div>`, 'Log fine', async () => {
+    const r = await api('/api/fine?' + new URLSearchParams({amount: $('#fnAmount').value || '0', offence: $('#fnOff').value.trim()}), {method:'POST'});
+    toast(r.ok ? 'Fine logged on the run sheet' : (r.error || 'error')); await refresh();
+  }, 'Cancel');
+}
+function modChanged(el){
+  const type = el.dataset.mt; let v = el.value;
+  if (type === 'num'){ v = v.trim() === '' ? -1 : parseFloat(v); if (isNaN(v)) return; }
+  else if (type === 'pct'){ v = v.trim() === '' ? -1 : parseFloat(v)/100; if (isNaN(v)) return; }
+  else if (type === 'bool') v = v === '1';
+  else if (type === 'gt'){ const g = parseGT(v, +el.dataset.base); if (g === null){ el.style.outline = '2px solid #b42318'; return; } el.style.outline = ''; v = g; }
+  setPath(view.shift, el.dataset.m, v);
+  editDirty = true; renderEditBanner();
+}
+document.addEventListener('focusin', e => { const el = e.target; if (el.classList && el.classList.contains('is-auto')) setTimeout(() => el.select(), 0); });
+document.addEventListener('focusout', () => setTimeout(flushRerender, 120));
+document.addEventListener('focusout', e => {
+  const el = e.target; if (!el.dataset || !el.dataset.auto || !editable()) return;
+  if (el.value.trim() === ''){ setPath(form, el.dataset.f, ''); el.value = autoVal(el.dataset.auto, ctx()); el.classList.add('is-auto'); scheduleSave(); }
+});
+window.addEventListener('beforeunload', () => { if (dirty && shiftId && navigator.sendBeacon) navigator.sendBeacon('/api/form?' + new URLSearchParams({id: shiftId, sig: computeSig(form, S && S.shift)}), new Blob([JSON.stringify(form)], {type:'application/json'})); });
+
+// ================================================================= poll
+function structureOf(s){ return s ? `${s.id}|${s.jobs.length}|${s.jobs.map(j=>j.status+(j.moved_before_check?'!':'')+(j.exc_happened?'e':'')+(j.exc_informed?'i':'')+(j.exc_infringed?'x':'')+(j.rec_happened?'r':'')+(j.rec_informed?'c':'')+(j.rec_infringed?'z':'')+j.temp_type).join(',')}|${s.truck_signed}|${s.daily_rest_seen}` : ''; }
+function onState(){
+  const s = S.shift;
+  if (S.handoff && !handingOff){ handingOff = true; toast('The game has started – switching to the live sheet…'); setTimeout(() => { location.href = S.handoff; }, 1200); }
+  const sub = $('#subTitle');
+  if (sub) sub.textContent = 'Daily check · run sheet · tachograph · ' + (isSA() ? 'standalone' : (S.game && S.game.id === 'ats' ? 'ATS' : 'ETS2') + (isOff() ? ' (read-only)' : ''));
+  if (view.mode === 'live'){
+    if ((s ? s.id : null) !== shiftId){
+      shiftId = s ? s.id : null; form = s ? parseForm(s, S.settings) : null;
+      formRev = s ? s.form_rev : 0; dirty = false; structKey = structureOf(s);
+      if (s && (!s.form || syncTrailerColumns(form, s))) scheduleSave(true);  // store the initial form / new trailer columns
+      renderAll(); maybePrompt();
+    } else if (s){
+      if (s.form_rev > formRev && !dirty && !saving && !busy()){ form = parseForm(s, S.settings); formRev = s.form_rev; rerender(); }
+      if (syncTrailerColumns(form, s)){ scheduleSave(true); structKey = ''; }
+      const k = structureOf(s);
+      if (k !== structKey){ structKey = k; pollRerender(); maybePrompt(); }
+    }
+  }
+  renderTop(); updateLive(); renderBanners(); renderTachoBar(); pageAlertTick();
+  if ($('#tab-tacho').classList.contains('active')) updateTachoTab();
+}
+async function refresh(){
+  try { const s = await api('/api/state?vis=' + (document.visibilityState === 'visible' ? 1 : 0)); if (!s.ok) throw 0; S = s; connected = true; onState(); }
+  catch (e) { if (e && e.stack) console.warn('state update failed:', e.stack); connected = false; renderTop(); }
+}
+async function loop(){ await refresh(); setTimeout(loop, 1500); }
+loop();
+</script>
+</body>
+</html>
